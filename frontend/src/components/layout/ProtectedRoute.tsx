@@ -5,6 +5,7 @@ import { User } from '../../context/AuthContext';
 import { useEntitlements } from '../../context/EntitlementsContext';
 import { isRouteEntitled } from '../../utils/entitlements';
 import NotLicensedPage from '../../pages/desktop/NotLicensedPage';
+import AppLogoImage from '../common/AppLogoImage';
 
 type Props = PropsWithChildren<{
   roles?: Array<User['roles'][number]>;
@@ -28,6 +29,8 @@ const ProtectedRoute = ({ roles, children }: Props) => {
         flexDirection: 'column',
         gap: '16px'
       }}>
+        {/* Application logo (renders nothing when none is configured) */}
+        <AppLogoImage maxHeight={64} />
         <div style={{ 
           width: '40px', 
           height: '40px', 
