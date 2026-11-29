@@ -2,6 +2,7 @@ import { FormEvent, useState, useEffect } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import './loginPageMobileFirst.css';
+import AppLogoImage from '../../components/common/AppLogoImage';
 
 const LoginPageMobileFirst = () => {
   const { login, verifyOTP, loading, user } = useAuth();
@@ -57,7 +58,7 @@ const LoginPageMobileFirst = () => {
     }
     
     try {
-      const result = await login(email.trim(), password);
+      const result = await login(email.trim(), password, 'mobile');
       if (result.requiresOTP && result.email) {
         // Show OTP form
         setOtpEmail(result.email);
@@ -102,7 +103,7 @@ const LoginPageMobileFirst = () => {
     }
 
     try {
-      await verifyOTP(otpEmail, otpString);
+      await verifyOTP(otpEmail, otpString, 'mobile');
       const redirect = (location.state as { from?: { pathname: string } })?.from?.pathname;
       navigate(redirect || '/mobile/home', { replace: true });
     } catch (err) {
@@ -116,7 +117,7 @@ const LoginPageMobileFirst = () => {
     if (resendTimer > 0) return;
     setError(null);
     try {
-      await login(email, password);
+      await login(email, password, 'mobile');
       setResendTimer(60);
       setOtp(['', '', '', '', '', '']);
     } catch (err) {
@@ -139,6 +140,7 @@ const LoginPageMobileFirst = () => {
     <div className="mobile-login-container">
       {/* Dark Header Section */}
       <header className="login-header">
+        <AppLogoImage maxHeight={48} style={{ margin: '0 auto 12px' }} />
         <h1 className="header-title">Medi Waste Management System</h1>
         <p className="header-subtitle">Streamlined healthcare waste tracking and compliance</p>
       </header>

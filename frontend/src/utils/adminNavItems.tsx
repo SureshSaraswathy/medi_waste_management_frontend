@@ -1,4 +1,5 @@
 import React from 'react';
+import { isPlatformSuperAdmin } from './entitlements';
 
 export type SidebarNavItem = {
   path: string;
@@ -11,7 +12,7 @@ export function getAdminNavItems(permissions: string[] | undefined, pathname: st
   const perms = Array.isArray(permissions) ? permissions : [];
   if (!perms.includes('*')) return [];
 
-  return [
+  const items: SidebarNavItem[] = [
     {
       path: '/admin/dashboard-configuration',
       label: 'Dashboard Configuration',
@@ -35,6 +36,25 @@ export function getAdminNavItems(permissions: string[] | undefined, pathname: st
       ),
       active: pathname === '/admin/permission-configuration' || pathname.startsWith('/admin/permission-configuration'),
     },
+    {
+      path: '/admin/customer-entitlements',
+      label: 'Customer Entitlements',
+      icon: (
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <rect x="3" y="3" width="7" height="7"></rect>
+          <rect x="14" y="3" width="7" height="7"></rect>
+          <rect x="3" y="14" width="7" height="7"></rect>
+          <path d="M14 17.5l2.5 2.5L21 15"></path>
+        </svg>
+      ),
+      active: pathname === '/admin/customer-entitlements' || pathname.startsWith('/admin/customer-entitlements'),
+    },
   ];
+
+  // Customer Entitlements is for the platform SuperAdmin only, as decided by the backend (/entitlements/me `isSuperAdmin`),
+  // not by the wildcard permission: a customer user holding '*' would only get 403s from the API.
+  // Dashboard Configuration and Customer Entitlements are platform-only; Permission Configuration stays customer RBAC.
+  const platformOnly = new Set(['/admin/customer-entitlements', '/admin/dashboard-configuration']);
+  return isPlatformSuperAdmin() ? items : items.filter((i) => !platformOnly.has(i.path));
 }
 

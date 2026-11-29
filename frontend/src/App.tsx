@@ -10,6 +10,9 @@ import OTPVerificationPage from './pages/desktop/OTPVerificationPage';
 import DashboardPage from './pages/desktop/DashboardPage';
 import DashboardConfigurationPage from './pages/desktop/DashboardConfigurationPage';
 import PermissionConfigurationPage from './pages/desktop/admin/PermissionConfigurationPage';
+import CustomerEntitlementsPage from './pages/desktop/admin/CustomerEntitlementsPage';
+import { EntitlementsProvider } from './context/EntitlementsContext';
+import RequirePlatformSuperAdmin from './components/layout/RequirePlatformSuperAdmin';
 import NotAuthorizedPage from './pages/desktop/NotAuthorizedPage';
 import TransactionPage from './pages/desktop/TransactionPage';
 import FinancePage from './pages/desktop/FinancePage';
@@ -113,6 +116,7 @@ import HCFForgotPasswordPage from './pages/desktop/HCFForgotPasswordPage';
 import HCFResetPasswordPage from './pages/desktop/HCFResetPasswordPage';
 import HCFChangePasswordPage from './pages/desktop/HCFChangePasswordPage';
 import HCFDashboardPage from './pages/desktop/HCFDashboardPage';
+import { MODULE_HUB_PERMISSIONS } from './utils/modulePermissions';
 
 // Wrapper component to provide Dashboard context
 const AppWithDashboard = () => {
@@ -247,7 +251,22 @@ const AppWithDashboard = () => {
         element={
           <ProtectedRoute>
             <RequireAnyPermission anyOf={['DASHBOARD_CONFIG_UPDATE', 'DASHBOARD_CONFIG.UPDATE']}>
-              <DashboardConfigurationPage />
+              <RequirePlatformSuperAdmin>
+                <DashboardConfigurationPage />
+              </RequirePlatformSuperAdmin>
+            </RequireAnyPermission>
+          </ProtectedRoute>
+        }
+      />
+      {/* Customer Entitlements - platform SuperAdmin only: RBAC permission AND the backend's isSuperAdmin flag ('*' alone is not enough) */}
+      <Route
+        path="/admin/customer-entitlements"
+        element={
+          <ProtectedRoute>
+            <RequireAnyPermission anyOf={['ENTITLEMENT_MANAGE']}>
+              <RequirePlatformSuperAdmin>
+                <CustomerEntitlementsPage />
+              </RequirePlatformSuperAdmin>
             </RequireAnyPermission>
           </ProtectedRoute>
         }
@@ -283,7 +302,7 @@ const AppWithDashboard = () => {
         path="/transaction"
         element={
           <ProtectedRoute>
-            <RequireAnyPermission anyOf={['MENU_TRANSACTION_VIEW', 'MENU_TRANSACTION.VIEW']}>
+            <RequireAnyPermission anyOf={MODULE_HUB_PERMISSIONS.transaction}>
               <TransactionPage />
             </RequireAnyPermission>
           </ProtectedRoute>
@@ -482,7 +501,7 @@ const AppWithDashboard = () => {
         path="/finance"
         element={
           <ProtectedRoute>
-            <RequireAnyPermission anyOf={['MENU_FINANCE_VIEW', 'MENU_FINANCE.VIEW', 'FINANCE_VIEW', 'FINANCE.VIEW']}>
+            <RequireAnyPermission anyOf={MODULE_HUB_PERMISSIONS.finance}>
               <FinancePage />
             </RequireAnyPermission>
           </ProtectedRoute>
@@ -492,7 +511,7 @@ const AppWithDashboard = () => {
         path="/commercial-agreements"
         element={
           <ProtectedRoute>
-            <RequireAnyPermission anyOf={['MENU_COMMERCIAL_VIEW', 'MENU_COMMERCIAL.VIEW']}>
+            <RequireAnyPermission anyOf={MODULE_HUB_PERMISSIONS.commercial}>
               <CommercialAgreementsPage />
             </RequireAnyPermission>
           </ProtectedRoute>
@@ -549,7 +568,7 @@ const AppWithDashboard = () => {
         path="/compliance-training"
         element={
           <ProtectedRoute>
-            <RequireAnyPermission anyOf={['MENU_COMPLIANCE_VIEW', 'MENU_COMPLIANCE.VIEW']}>
+            <RequireAnyPermission anyOf={MODULE_HUB_PERMISSIONS.compliance}>
               <ComplianceTrainingPage />
             </RequireAnyPermission>
           </ProtectedRoute>
@@ -580,16 +599,7 @@ const AppWithDashboard = () => {
              * - Prefer explicit MENU_MASTER_VIEW
              * - Backward compatibility: allow MASTER/MASTERS view permissions as well
              */}
-            <RequireAnyPermission
-              anyOf={[
-                'MENU_MASTER_VIEW',
-                'MENU_MASTER.VIEW',
-                'MASTERS_VIEW',
-                'MASTERS.VIEW',
-                'MASTER_VIEW',
-                'MASTER.VIEW',
-              ]}
-            >
+            <RequireAnyPermission anyOf={MODULE_HUB_PERMISSIONS.master}>
               <MasterPage />
             </RequireAnyPermission>
           </ProtectedRoute>
@@ -863,7 +873,7 @@ const AppWithDashboard = () => {
         path="/report"
         element={
           <ProtectedRoute>
-            <RequireAnyPermission anyOf={['MENU_REPORTS_VIEW', 'MENU_REPORTS.VIEW', 'REPORTS_VIEW', 'REPORTS.VIEW']}>
+            <RequireAnyPermission anyOf={MODULE_HUB_PERMISSIONS.report}>
               <ReportPage />
             </RequireAnyPermission>
           </ProtectedRoute>
@@ -1205,7 +1215,9 @@ const AppWithDashboard = () => {
 
 const App = () => (
   <AuthProvider>
-    <AppWithDashboard />
+    <EntitlementsProvider>
+      <AppWithDashboard />
+    </EntitlementsProvider>
     <Toaster
       position="top-right"
       reverseOrder={false}

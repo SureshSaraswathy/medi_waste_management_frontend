@@ -2,6 +2,10 @@ import { Navigate, useLocation } from 'react-router-dom';
 import { PropsWithChildren } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { User } from '../../context/AuthContext';
+import { useEntitlements } from '../../context/EntitlementsContext';
+import { isRouteEntitled } from '../../utils/entitlements';
+import NotLicensedPage from '../../pages/desktop/NotLicensedPage';
+import AppLogoImage from '../common/AppLogoImage';
 
 type Props = PropsWithChildren<{
   roles?: Array<User['roles'][number]>;
@@ -10,11 +14,12 @@ type Props = PropsWithChildren<{
 const ProtectedRoute = ({ roles, children }: Props) => {
   const { user, loading, permissions, permissionsLoading, permissionsReady } = useAuth();
   const location = useLocation();
+  const { ready: entitlementsReady } = useEntitlements();
 
   // Show loading state while checking authentication
   // Important: wait until permissions are loaded at least once for this token
   // to avoid redirecting to /not-authorized due to a transient permissions=[] state.
-  if (loading || permissionsLoading || !permissionsReady) {
+  if (loading || permissionsLoading || !permissionsReady || (user && !entitlementsReady)) {
     return (
       <div style={{ 
         display: 'flex', 
@@ -24,6 +29,8 @@ const ProtectedRoute = ({ roles, children }: Props) => {
         flexDirection: 'column',
         gap: '16px'
       }}>
+        {/* Application logo (renders nothing when none is configured) */}
+        <AppLogoImage maxHeight={64} />
         <div style={{ 
           width: '40px', 
           height: '40px', 
@@ -58,9 +65,17 @@ const ProtectedRoute = ({ roles, children }: Props) => {
   // Safety check: ensure user.roles is an array
   const userRoles = Array.isArray(user.roles) ? user.roles : [];
   
-  const isSuperAdmin = perms.includes('*');
-  if (roles && roles.length > 0 && !isSuperAdmin && !userRoles.some((r) => roles.includes(r))) {
+  // RBAC: the wildcard permission still satisfies a role-restricted route (backend PermissionsGuard honours it too).
+  const hasWildcardPermission = perms.includes('*');
+  if (roles && roles.length > 0 && !hasWildcardPermission && !userRoles.some((r) => roles.includes(r))) {
     return <Navigate to="/login" replace />;
+  }
+
+  // Customer entitlement gate (only restricts when licensing mode is ENFORCE). The wildcard permission is NOT an exemption:
+  // only the platform SuperAdmin is, and that is decided by the backend (`isSuperAdmin` from /entitlements/me), inside
+  // isRouteEntitled. A customer user holding '*' is licensed like any other customer user.
+  if (!isRouteEntitled(location.pathname)) {
+    return <NotLicensedPage />;
   }
 
   return <>{children}</>;
