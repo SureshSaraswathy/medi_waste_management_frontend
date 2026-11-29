@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
+import { usePlatformSuperAdmin } from '../../context/EntitlementsContext';
 import MobileLayout from '../../components/mobile/MobileLayout';
 import { companyService, CompanyResponse } from '../../services/companyService';
 import { hcfService, HcfResponse } from '../../services/hcfService';
@@ -27,7 +28,10 @@ const MobileAssignedHcfListPage: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
-  const isSuperAdmin = Array.isArray(permissions) && permissions.includes('*');
+  // Cross-company selection is for the Application Team SuperAdmin only (backend-confirmed). A customer wildcard '*' still sees
+  // every route of ITS OWN company (ordinary RBAC) but is always scoped to that company.
+  const isSuperAdmin = usePlatformSuperAdmin();
+  const seesAllRoutes = isSuperAdmin || (Array.isArray(permissions) && permissions.includes('*'));
 
   useEffect(() => {
     const loadCompanies = async () => {
@@ -69,7 +73,7 @@ const MobileAssignedHcfListPage: React.FC = () => {
         const userRouteIds = new Set(
           (assignments || [])
             .filter((a: RouteAssignmentResponse) => {
-              if (isSuperAdmin) return true;
+              if (seesAllRoutes) return true;
               if (!user?.id) return false;
               return a.driverId === user.id || a.pickerId === user.id || a.supervisorId === user.id;
             })
@@ -78,7 +82,7 @@ const MobileAssignedHcfListPage: React.FC = () => {
 
         const routeIdsByHcf = new Map<string, Set<string>>();
         (mappings || []).forEach((m: RouteHcfMappingResponse) => {
-          if (!isSuperAdmin && !userRouteIds.has(m.routeId)) return;
+          if (!seesAllRoutes && !userRouteIds.has(m.routeId)) return;
           const set = routeIdsByHcf.get(m.hcfId) || new Set<string>();
           set.add(m.routeId);
           routeIdsByHcf.set(m.hcfId, set);
@@ -104,7 +108,7 @@ const MobileAssignedHcfListPage: React.FC = () => {
       }
     };
     load();
-  }, [companyId, isSuperAdmin, user?.id]);
+  }, [companyId, seesAllRoutes, user?.id]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

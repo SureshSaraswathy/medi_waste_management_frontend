@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
+import { usePlatformSuperAdmin } from '../../context/EntitlementsContext';
 import { fetchMenuConfig, canAccessMenu, MenuConfig, hasPermission } from '../../services/permissionService';
 import './sidebar.css';
 
@@ -20,6 +21,7 @@ interface SidebarProps {
 const Sidebar = ({ onLogout }: SidebarProps) => {
   const location = useLocation();
   const { user, permissions } = useAuth();
+  const isPlatformSuperAdmin = usePlatformSuperAdmin();
   const [menuConfig, setMenuConfig] = useState<MenuConfig | null>(null);
   const [menuConfigLoaded, setMenuConfigLoaded] = useState(false);
   const [reportSubmenuOpen, setReportSubmenuOpen] = useState(
@@ -218,9 +220,10 @@ const Sidebar = ({ onLogout }: SidebarProps) => {
       });
     }
 
-    // SuperAdmin-only admin pages (not part of backend menu-config)
+    // Admin pages (not part of backend menu-config). Dashboard Configuration is platform-only (Application Team SuperAdmin,
+    // confirmed by the backend); Permission Configuration stays available to a customer's own wildcard holders (RBAC).
     if (Array.isArray(permissions) && permissions.includes('*')) {
-      items.push({
+      if (isPlatformSuperAdmin) items.push({
         path: '/admin/dashboard-configuration',
         label: 'Dashboard Configuration',
         icon: (

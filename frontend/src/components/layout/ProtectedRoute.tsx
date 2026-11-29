@@ -65,13 +65,16 @@ const ProtectedRoute = ({ roles, children }: Props) => {
   // Safety check: ensure user.roles is an array
   const userRoles = Array.isArray(user.roles) ? user.roles : [];
   
-  const isSuperAdmin = perms.includes('*');
-  if (roles && roles.length > 0 && !isSuperAdmin && !userRoles.some((r) => roles.includes(r))) {
+  // RBAC: the wildcard permission still satisfies a role-restricted route (backend PermissionsGuard honours it too).
+  const hasWildcardPermission = perms.includes('*');
+  if (roles && roles.length > 0 && !hasWildcardPermission && !userRoles.some((r) => roles.includes(r))) {
     return <Navigate to="/login" replace />;
   }
 
-  // Customer entitlement gate (only restricts when licensing mode is ENFORCE; SuperAdmin is never restricted)
-  if (!isSuperAdmin && !isRouteEntitled(location.pathname)) {
+  // Customer entitlement gate (only restricts when licensing mode is ENFORCE). The wildcard permission is NOT an exemption:
+  // only the platform SuperAdmin is, and that is decided by the backend (`isSuperAdmin` from /entitlements/me), inside
+  // isRouteEntitled. A customer user holding '*' is licensed like any other customer user.
+  if (!isRouteEntitled(location.pathname)) {
     return <NotLicensedPage />;
   }
 

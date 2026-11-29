@@ -12,6 +12,7 @@ import DashboardConfigurationPage from './pages/desktop/DashboardConfigurationPa
 import PermissionConfigurationPage from './pages/desktop/admin/PermissionConfigurationPage';
 import CustomerEntitlementsPage from './pages/desktop/admin/CustomerEntitlementsPage';
 import { EntitlementsProvider } from './context/EntitlementsContext';
+import RequirePlatformSuperAdmin from './components/layout/RequirePlatformSuperAdmin';
 import NotAuthorizedPage from './pages/desktop/NotAuthorizedPage';
 import TransactionPage from './pages/desktop/TransactionPage';
 import FinancePage from './pages/desktop/FinancePage';
@@ -250,18 +251,22 @@ const AppWithDashboard = () => {
         element={
           <ProtectedRoute>
             <RequireAnyPermission anyOf={['DASHBOARD_CONFIG_UPDATE', 'DASHBOARD_CONFIG.UPDATE']}>
-              <DashboardConfigurationPage />
+              <RequirePlatformSuperAdmin>
+                <DashboardConfigurationPage />
+              </RequirePlatformSuperAdmin>
             </RequireAnyPermission>
           </ProtectedRoute>
         }
       />
-      {/* Customer Entitlements - SuperAdmin only ('*' is the only holder of ENTITLEMENT_MANAGE) */}
+      {/* Customer Entitlements - platform SuperAdmin only: RBAC permission AND the backend's isSuperAdmin flag ('*' alone is not enough) */}
       <Route
         path="/admin/customer-entitlements"
         element={
           <ProtectedRoute>
             <RequireAnyPermission anyOf={['ENTITLEMENT_MANAGE']}>
-              <CustomerEntitlementsPage />
+              <RequirePlatformSuperAdmin>
+                <CustomerEntitlementsPage />
+              </RequirePlatformSuperAdmin>
             </RequireAnyPermission>
           </ProtectedRoute>
         }

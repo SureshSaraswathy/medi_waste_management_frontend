@@ -1,7 +1,7 @@
 import { createContext, PropsWithChildren, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../hooks/useAuth';
 import { entitlementService } from '../services/entitlementService';
-import { setEntitlementSnapshot } from '../utils/entitlements';
+import { isPlatformSuperAdmin, setEntitlementSnapshot } from '../utils/entitlements';
 
 interface Value {
   /** changes whenever the effective entitlements change, so consumers re-render */
@@ -13,6 +13,14 @@ interface Value {
 
 const Ctx = createContext<Value>({ version: '', ready: true, refresh: async () => undefined });
 export const useEntitlements = () => useContext(Ctx);
+/**
+ * Is the signed-in user the Application Team SuperAdmin? Backend-confirmed (`isSuperAdmin` of GET /entitlements/me), re-renders
+ * the caller when the entitlement snapshot changes, and is false until loaded / after any failure (fails closed).
+ */
+export const usePlatformSuperAdmin = (): boolean => {
+  useContext(Ctx);
+  return isPlatformSuperAdmin();
+};
 
 export const EntitlementsProvider = ({ children }: PropsWithChildren) => {
   const { user } = useAuth();
@@ -46,6 +54,7 @@ export const EntitlementsProvider = ({ children }: PropsWithChildren) => {
       return undefined;
     }
     setReady(false);
+    setEntitlementSnapshot(null); // never carry the previous user's snapshot (or its isSuperAdmin flag) into a new session
     void refresh();
     const timer = window.setInterval(() => void refresh(), 60000);
     const onFocus = () => void refresh();

@@ -12,7 +12,7 @@ import { MODULE_HUB_PERMISSIONS } from './modulePermissions';
  *
  * Notes:
  * - Uses `hasPermission` which supports underscore and dot variants (e.g. INVOICE_VIEW and INVOICE.VIEW).
- * - SUPER_ADMIN wildcard '*' enables everything.
+ * - The wildcard '*' satisfies the permission check (RBAC) but NOT the customer licence: entitlements are checked first.
  */
 export type DesktopModuleKey =
   | 'dashboard'
@@ -49,10 +49,11 @@ export function firstAdministrationPath(userPermissions: string[] | undefined): 
 
 export function canAccessDesktopModule(userPermissions: string[] | undefined, moduleKey: DesktopModuleKey): boolean {
   const perms = Array.isArray(userPermissions) ? userPermissions : [];
-  if (perms.includes('*')) return true;
   if (moduleKey === 'dashboard') return true;
-  // Customer entitlement (only restricts when licensing mode is ENFORCE; SuperAdmin returned above)
+  // Customer entitlement (only restricts when licensing mode is ENFORCE). Checked BEFORE the wildcard: '*' is an RBAC grant,
+  // not a licensing exemption. The platform SuperAdmin is exempt through the backend flag inside isModuleEntitled.
   if (!isModuleEntitled(moduleKey)) return false;
+  if (perms.includes('*')) return true; // RBAC: the wildcard permission opens every module the customer is licensed for
   const candidates = MODULE_MENU_PERMISSIONS[moduleKey] || [];
   return candidates.some((p) => hasPermission(perms, p));
 }

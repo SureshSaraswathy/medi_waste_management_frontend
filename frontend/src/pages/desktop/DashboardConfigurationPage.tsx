@@ -20,7 +20,7 @@ import './dashboardConfigurationPage.css';
 import './dashboardPage.css';
 import './masterPage.css';
 import { getDesktopSidebarNavItems } from '../../utils/desktopSidebarNav';
-import { useEntitlements } from '../../context/EntitlementsContext';
+import { useEntitlements, usePlatformSuperAdmin } from '../../context/EntitlementsContext';
 
 const DashboardConfigurationPage: React.FC = () => {
   useEntitlements(); // re-render the sidebar when the customer's entitlements change
@@ -29,7 +29,8 @@ const DashboardConfigurationPage: React.FC = () => {
   const navigate = useNavigate();
   const [isSidebarCollapsed, setIsSidebarCollapsed] = React.useState(false);
 
-  const isSuperAdminUser = permissions.includes('*');
+  // Dashboard Configuration is for the Application Team SuperAdmin only (backend-confirmed); a customer wildcard '*' is not enough.
+  const isSuperAdminUser = usePlatformSuperAdmin();
 
   // Redirect if not SuperAdmin
   React.useEffect(() => {

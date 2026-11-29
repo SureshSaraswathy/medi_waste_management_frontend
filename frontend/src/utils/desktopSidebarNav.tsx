@@ -109,11 +109,11 @@ export function getDesktopSidebarNavItems(permissions: string[] | undefined, pat
 
   // Core Administration (User Management, Roles & Permissions) is independent of the Master licence. When the Master item is not
   // available to this user (no Master permission, or Master disabled for the customer) but they may still manage users/roles, offer a
-  // direct Administration entry so those core pages stay reachable. SuperAdmin keeps the normal Master hub.
-  const isWildcard = (Array.isArray(permissions) ? permissions : []).includes('*');
+  // direct Administration entry so those core pages stay reachable. The platform SuperAdmin always has the Master item, so
+  // no entry is added for them; a customer user holding '*' is treated like any other customer user.
   const adminPath = firstAdministrationPath(permissions);
   const administration: SidebarNavItem[] =
-    !isWildcard && adminPath && !modules.some((m) => m.path === '/master')
+    adminPath && !modules.some((m) => m.path === '/master')
       ? [
           {
             path: adminPath,

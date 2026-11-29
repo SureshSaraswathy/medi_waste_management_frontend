@@ -39,6 +39,14 @@ export function setEntitlementSnapshot(data: MyEntitlements | null): void {
 
 export const isEnforcing = (s: EntitlementSnapshot = snapshot) => s.loaded && s.mode === 'ENFORCE' && !s.isSuperAdmin;
 
+/**
+ * Is the signed-in user the platform SuperAdmin? The ONLY source is the `isSuperAdmin` flag the backend returns from
+ * GET /entitlements/me (it applies the designated-identity + system-company rule). It is never derived from the wildcard
+ * permission '*', a role name, a user name or an e-mail, and it is false until entitlements have loaded and after any
+ * load failure, so an error can never grant platform-admin screens.
+ */
+export const isPlatformSuperAdmin = (s: EntitlementSnapshot = snapshot): boolean => s.loaded && s.isSuperAdmin === true;
+
 const rootOf = (code: string) => {
   let c = code;
   while (ENTITLEMENT_PARENT[c]) c = ENTITLEMENT_PARENT[c];
