@@ -14,6 +14,8 @@ import toast from 'react-hot-toast';
 import './barcodeGenerationPage.css';
 import '../desktop/dashboardPage.css';
 import { useEntitlements } from '../../context/EntitlementsContext';
+import GenerateBagModal from './GenerateBagModal';
+import { companyOptionLabel } from '../../utils/companyLabel';
 
 interface BarcodeLabel {
   id: string;
@@ -31,6 +33,11 @@ interface BarcodeLabel {
 }
 
 type ColorBlock = 'Yellow' | 'Red' | 'White' | 'Blue';
+
+// The code printed on a label must be exactly the stored barcode_value (that is what the scan lookup matches).
+// The padded sequence number is only a fallback for a record that has no barcodeValue.
+const printedCodeOf = (l: { barcodeValue?: string; sequenceNumber: number }): string =>
+  l.barcodeValue || l.sequenceNumber.toString().padStart(13, '0');
 type BarcodeType = 'Barcode' | 'QR Code';
 
 const BarcodeGenerationPage = () => {
@@ -40,6 +47,7 @@ const BarcodeGenerationPage = () => {
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
   const [showGenerateModal, setShowGenerateModal] = useState(false);
+  const [showBagModal, setShowBagModal] = useState(false); // Generate Bag (independent of Generate Labels)
   const [showPreviewModal, setShowPreviewModal] = useState(false);
   const [showFiltersModal, setShowFiltersModal] = useState(false);
   const [previewLabels, setPreviewLabels] = useState<BarcodeLabel[]>([]);
@@ -136,53 +144,77 @@ const BarcodeGenerationPage = () => {
     return `${first5Chars}${pincode}${stateCode}${hcfType}${last5Chars}`;
   }, []);
 
-  // Load labels from backend API
+  // Load labels from backend API.
+  // - Each DISTINCT HCF is requested once (a handful) instead of once per label (thousands).
+  // - Concurrent requests for the same HCF are shared.
+  // - Only the most recent run may update the page state (stale / overlapping runs are ignored).
+  const loadLabelsRun = useRef(0);
+  const hcfInFlight = useRef(new Map<string, Promise<HcfResponse>>());
   const loadLabels = useCallback(async () => {
+    const run = ++loadLabelsRun.current;
+    const fetchHcfOnce = (hcfId: string): Promise<HcfResponse> => {
+      let pending = hcfInFlight.current.get(hcfId);
+      if (!pending) {
+        pending = hcfService.getHcfById(hcfId).finally(() => hcfInFlight.current.delete(hcfId));
+        hcfInFlight.current.set(hcfId, pending);
+      }
+      return pending;
+    };
     try {
       setLoading(true);
       const apiLabels = await barcodeLabelService.getAllBarcodeLabels();
-      
-      // Map backend response to frontend format with names
-      const mappedLabels: BarcodeLabel[] = await Promise.all(
-        apiLabels.map(async (apiLabel: BarcodeLabelResponse) => {
-          const company = companies.find(c => c.id === apiLabel.companyId);
-          let hcfName = '';
-          let hcfUniqueId = '';
+
+      // One request per distinct HCF
+      const hcfById = new Map<string, HcfResponse>();
+      await Promise.all(
+        [...new Set(apiLabels.map((l: BarcodeLabelResponse) => l.hcfId))].map(async (hcfId) => {
           try {
-            const hcf = await hcfService.getHcfById(apiLabel.hcfId);
-            hcfName = hcf.hcfName;
-            // Generate HCFUniqueID for display
-            const first5Chars = (hcf.hcfCode || '').substring(0, 5).padEnd(5, '0');
-            const last5Chars = (hcf.hcfCode || '').length >= 5 
-              ? (hcf.hcfCode || '').substring((hcf.hcfCode || '').length - 5)
-              : (hcf.hcfCode || '').padStart(5, '0');
-            hcfUniqueId = `${first5Chars}${hcf.pincode || ''}${hcf.stateCode || ''}${hcf.hcfTypeCode || ''}${last5Chars}`;
+            hcfById.set(hcfId, await fetchHcfOnce(hcfId));
           } catch (err) {
             console.error('Error loading HCF:', err);
           }
-
-          return {
-            id: apiLabel.id,
-            hcfCode: apiLabel.hcfCode,
-            hcfName,
-            companyId: apiLabel.companyId,
-            companyName: company?.companyName || 'Unknown',
-            sequenceNumber: apiLabel.sequenceNumber,
-            barcodeType: apiLabel.barcodeType,
-            colorBlock: apiLabel.colorBlock,
-            barcodeValue: apiLabel.barcodeValue, // Backend now generates correct format
-            hcfUniqueId, // Add HCFUniqueID for display
-            createdAt: apiLabel.createdOn,
-            status: apiLabel.status || 'Active',
-          };
-        })
+        }),
       );
+
+      // Map backend response to frontend format with names
+      const mappedLabels: BarcodeLabel[] = apiLabels.map((apiLabel: BarcodeLabelResponse) => {
+        const company = companies.find(c => c.id === apiLabel.companyId);
+        let hcfName = '';
+        let hcfUniqueId = '';
+        const hcf = hcfById.get(apiLabel.hcfId);
+        if (hcf) {
+          hcfName = hcf.hcfName;
+          // Generate HCFUniqueID for display
+          const first5Chars = (hcf.hcfCode || '').substring(0, 5).padEnd(5, '0');
+          const last5Chars = (hcf.hcfCode || '').length >= 5
+            ? (hcf.hcfCode || '').substring((hcf.hcfCode || '').length - 5)
+            : (hcf.hcfCode || '').padStart(5, '0');
+          hcfUniqueId = `${first5Chars}${hcf.pincode || ''}${hcf.stateCode || ''}${hcf.hcfTypeCode || ''}${last5Chars}`;
+        }
+
+        return {
+          id: apiLabel.id,
+          hcfCode: apiLabel.hcfCode,
+          hcfName,
+          companyId: apiLabel.companyId,
+          companyName: company?.companyName || 'Unknown',
+          sequenceNumber: apiLabel.sequenceNumber,
+          barcodeType: apiLabel.barcodeType,
+          colorBlock: apiLabel.colorBlock,
+          barcodeValue: apiLabel.barcodeValue, // Backend now generates correct format
+          hcfUniqueId, // Add HCFUniqueID for display
+          createdAt: apiLabel.createdOn,
+          status: apiLabel.status || 'Active',
+        };
+      });
+      if (run !== loadLabelsRun.current) return; // a newer load is running: drop this stale result
       setLabels(mappedLabels);
     } catch (err) {
+      if (run !== loadLabelsRun.current) return;
       console.error('Failed to load labels:', err);
       setError('Failed to load labels');
     } finally {
-      setLoading(false);
+      if (run === loadLabelsRun.current) setLoading(false);
     }
   }, [companies]);
 
@@ -326,6 +358,37 @@ const BarcodeGenerationPage = () => {
     }
   };
 
+  // Generate Bag: the labels are already saved by the backend. Reuse the existing preview / print modal to show them.
+  const handleBagGenerated = async (
+    apiLabels: BarcodeLabelResponse[],
+    selectedHcf: HcfResponse,
+    selectedCompany: CompanyResponse,
+  ) => {
+    const hcfUniqueId = generateHCFUniqueID(selectedHcf);
+    const newLabels: BarcodeLabel[] = apiLabels.map((apiLabel) => ({
+      id: apiLabel.id,
+      hcfCode: apiLabel.hcfCode,
+      hcfName: selectedHcf.hcfName,
+      companyId: apiLabel.companyId,
+      companyName: selectedCompany.companyName,
+      sequenceNumber: apiLabel.sequenceNumber,
+      barcodeType: apiLabel.barcodeType,
+      colorBlock: apiLabel.colorBlock,
+      barcodeValue: apiLabel.barcodeValue,
+      hcfUniqueId,
+      createdAt: apiLabel.createdOn,
+    }));
+
+    await Promise.all([loadLabels(), loadSummary()]);
+    toast.success(`${newLabels.length} bag label(s) generated successfully`, { icon: '✓', duration: 3000 });
+
+    setPreviewLabels(newLabels.slice(0, 1));
+    setAllGeneratedLabels(newLabels);
+    setTotalLabelCount(newLabels.length);
+    setShowPreviewModal(true);
+    setShowBagModal(false);
+  };
+
   // Generate barcode/QR code images when preview modal opens
   useEffect(() => {
     if (showPreviewModal && printContainerRef.current && allGeneratedLabels.length > 0) {
@@ -344,7 +407,7 @@ const BarcodeGenerationPage = () => {
             try {
               // Clear previous content
               svg.innerHTML = '';
-              JsBarcode(svg, label.sequenceNumber.toString(), {
+              JsBarcode(svg, printedCodeOf(label), {
                 format: 'CODE128',
                 width: 2,
                 height: 50,
@@ -361,7 +424,7 @@ const BarcodeGenerationPage = () => {
         canvasElements.forEach((canvas, index) => {
           const label = allGeneratedLabels[index];
           if (label && label.barcodeType === 'QR Code') {
-            QRCode.toCanvas(canvas, label.sequenceNumber.toString(), {
+            QRCode.toCanvas(canvas, printedCodeOf(label), {
               width: 150,
               margin: 2,
               color: {
@@ -395,7 +458,7 @@ const BarcodeGenerationPage = () => {
         if (label && label.barcodeType === 'Barcode') {
           try {
             svg.innerHTML = '';
-            JsBarcode(svg, label.sequenceNumber.toString(), {
+            JsBarcode(svg, printedCodeOf(label), {
               format: 'CODE128',
               width: 2,
               height: 50,
@@ -412,7 +475,7 @@ const BarcodeGenerationPage = () => {
       canvasElements.forEach((canvas, index) => {
         const label = allGeneratedLabels[index];
         if (label && label.barcodeType === 'QR Code') {
-          QRCode.toCanvas(canvas, label.sequenceNumber.toString(), {
+          QRCode.toCanvas(canvas, printedCodeOf(label), {
             width: 150,
             margin: 2,
             color: {
@@ -590,6 +653,13 @@ const BarcodeGenerationPage = () => {
                 </svg>
                 Generate Labels
               </button>
+              <button className="generate-btn" onClick={() => setShowBagModal(true)}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M6 7h12l1 13H5L6 7z"></path>
+                  <path d="M9 7a3 3 0 0 1 6 0"></path>
+                </svg>
+                Generate Bag
+              </button>
             </div>
           </div>
 
@@ -679,6 +749,16 @@ const BarcodeGenerationPage = () => {
           setFormData={setFormData}
           onClose={() => setShowGenerateModal(false)}
           onGenerate={handleGenerate}
+        />
+      )}
+
+      {/* Generate Bag Modal (independent of the Generate Labels modal above) */}
+      {showBagModal && (
+        <GenerateBagModal
+          companies={companies}
+          hcfs={hcfs}
+          onClose={() => setShowBagModal(false)}
+          onGenerated={handleBagGenerated}
         />
       )}
 
@@ -954,7 +1034,7 @@ const GenerateLabelModal = ({ companies, hcfs, formData, setFormData, onClose, o
                   <option value="">Select Company</option>
                   {companies.map((company) => (
                     <option key={company.id} value={company.id}>
-                      {company.companyName}
+                      {companyOptionLabel(company)}
                     </option>
                   ))}
                 </select>
@@ -1186,8 +1266,8 @@ const PreviewLabelModal = ({ labels, totalCount, printContainerRef, onClose, onP
   useEffect(() => {
     if (!firstLabel) return;
 
-    // Encode sequence number for both Barcode and QR Code
-    const displayValue = firstLabel.sequenceNumber.toString();
+    // Encode the stored barcode value for both Barcode and QR Code
+    const displayValue = printedCodeOf(firstLabel);
 
     if (firstLabel.barcodeType === 'Barcode' && previewBarcodeRef.current) {
       try {
@@ -1381,7 +1461,7 @@ const FiltersModal = ({ companies, hcfs, filters, setFilters, onClose, onClear }
               <option value="">All Companies</option>
               {companies.map((company) => (
                 <option key={company.id} value={company.id}>
-                  {company.companyName}
+                  {companyOptionLabel(company)}
                 </option>
               ))}
             </select>

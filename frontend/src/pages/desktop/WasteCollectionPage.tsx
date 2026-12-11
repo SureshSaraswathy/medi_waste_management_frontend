@@ -11,6 +11,11 @@ import '../desktop/dashboardPage.css';
 import NotificationBell from '../../components/NotificationBell';
 import toast from 'react-hot-toast';
 import { useEntitlements } from '../../context/EntitlementsContext';
+import { BatchInfo } from './BulkBatchParts';
+import TransactionSubNav, { BULK_COLLECTION_PATH } from '../../components/layout/TransactionSubNav';
+import './bulkCollection.css';
+import { batchReference } from '../../utils/bulkCollectionLogic';
+import { HcfDetailsCache } from '../../utils/hcfDetailsCache';
 
 interface WasteCollection {
   id: string;
@@ -28,6 +33,10 @@ interface WasteCollection {
   collectedBy?: string | null;
   collectedAt?: string | null;
   notes?: string | null;
+  /** Read-only, only on records saved by Bulk Collection (derived by the backend from the system marker). */
+  batchId?: string | null;
+  batchTotal?: number | null;
+  batchCount?: number | null;
   createdOn: string;
 }
 
@@ -67,6 +76,10 @@ const WasteCollectionPage = () => {
   const [barcodeLookupResult, setBarcodeLookupResult] = useState<BarcodeLookupResponse | null>(null);
   const [lookupLoading, setLookupLoading] = useState(false);
   const barcodeInputRef = useRef<HTMLInputElement>(null);
+  // HCF details: one request per distinct HCF (shared while in flight, remembered for a few minutes, failures never cached)
+  const hcfCache = useRef(new HcfDetailsCache<HcfResponse>((hcfId) => hcfService.getHcfById(hcfId)));
+  // Only the most recent list load may update the page (StrictMode runs effects twice; filters can change during a load)
+  const loadRun = useRef(0);
 
   const [companies, setCompanies] = useState<Company[]>([]);
   const [collections, setCollections] = useState<WasteCollection[]>([]);
@@ -81,6 +94,7 @@ const WasteCollectionPage = () => {
         companyName: c.companyName,
         status: c.status,
       }));
+      hcfCache.current.clear();
       setCompanies(mappedCompanies);
     } catch (err) {
       console.error('Error loading companies:', err);
@@ -89,6 +103,7 @@ const WasteCollectionPage = () => {
 
   // Load collections
   const loadCollections = useCallback(async () => {
+    const run = ++loadRun.current;
     setLoading(true);
     try {
       const apiCollections = await wasteCollectionService.getAllWasteCollections(
@@ -99,48 +114,56 @@ const WasteCollectionPage = () => {
         statusFilter !== 'all' ? statusFilter : undefined
       );
 
-      // Map backend response to frontend format with names
-      const mappedCollections: WasteCollection[] = await Promise.all(
-        apiCollections.map(async (apiCollection: WasteCollectionResponse) => {
-          const company = companies.find(c => c.id === apiCollection.companyId);
-          // Fetch HCF details if needed
-          let hcfCode = '';
-          let hcfName = '';
+      // One HCF request per DISTINCT HCF (not per record). A failed HCF only leaves its own name blank.
+      const hcfById = new Map<string, HcfResponse>();
+      await Promise.all(
+        [...new Set(apiCollections.map((c: WasteCollectionResponse) => c.hcfId))].map(async (hcfId) => {
           try {
-            const hcf = await hcfService.getHcfById(apiCollection.hcfId);
-            hcfCode = hcf.hcfCode;
-            hcfName = hcf.hcfName;
+            hcfById.set(hcfId, await hcfCache.current.get(hcfId));
           } catch (err) {
             console.error('Error loading HCF:', err);
           }
-
-          return {
-            id: apiCollection.id,
-            barcode: apiCollection.barcode,
-            collectionDate: apiCollection.collectionDate,
-            companyId: apiCollection.companyId,
-            companyName: company?.companyName || 'Unknown',
-            hcfId: apiCollection.hcfId,
-            hcfCode,
-            hcfName,
-            wasteColor: apiCollection.wasteColor,
-            weightKg: apiCollection.weightKg,
-            status: apiCollection.status,
-            routeAssignmentId: apiCollection.routeAssignmentId,
-            collectedBy: apiCollection.collectedBy,
-            collectedAt: apiCollection.collectedAt,
-            notes: apiCollection.notes,
-            createdOn: apiCollection.createdOn,
-          };
-        })
+        }),
       );
+
+      // Map backend response to frontend format with names
+      const mappedCollections: WasteCollection[] = apiCollections.map((apiCollection: WasteCollectionResponse) => {
+        const company = companies.find(c => c.id === apiCollection.companyId);
+        const hcf = hcfById.get(apiCollection.hcfId);
+        const hcfCode = hcf ? hcf.hcfCode : '';
+        const hcfName = hcf ? hcf.hcfName : '';
+
+        return {
+          id: apiCollection.id,
+          barcode: apiCollection.barcode,
+          collectionDate: apiCollection.collectionDate,
+          companyId: apiCollection.companyId,
+          companyName: company?.companyName || 'Unknown',
+          hcfId: apiCollection.hcfId,
+          hcfCode,
+          hcfName,
+          wasteColor: apiCollection.wasteColor,
+          weightKg: apiCollection.weightKg,
+          status: apiCollection.status,
+          routeAssignmentId: apiCollection.routeAssignmentId,
+          collectedBy: apiCollection.collectedBy,
+          collectedAt: apiCollection.collectedAt,
+          notes: apiCollection.notes,
+          batchId: apiCollection.batchId,
+          batchTotal: apiCollection.batchTotal,
+          batchCount: apiCollection.batchCount,
+          createdOn: apiCollection.createdOn,
+        };
+      });
+      if (run !== loadRun.current) return; // a newer load is running: drop this stale result
       setCollections(mappedCollections);
     } catch (err) {
+      if (run !== loadRun.current) return;
       const errorMessage = err instanceof Error ? err.message : 'Failed to load collections';
       toast.error(errorMessage);
       console.error('Error loading collections:', err);
     } finally {
-      setLoading(false);
+      if (run === loadRun.current) setLoading(false);
     }
   }, [selectedDate, statusFilter, companies]);
 
@@ -464,6 +487,7 @@ const WasteCollectionPage = () => {
         )}
 
         <div className="wc-page">
+          <TransactionSubNav />
           {/* Page Header */}
           <div className="wc-page-header">
             <div className="wc-header-left">
@@ -585,6 +609,16 @@ const WasteCollectionPage = () => {
                         <td>{formattedDate}</td>
                         <td>
                           <span className="wc-barcode-display">{collection.barcode}</span>
+                          {collection.batchId && (
+                            <Link
+                              className="wc-batch-chip"
+                              title="View bulk batch"
+                              to={`${BULK_COLLECTION_PATH}/${collection.batchId}`}
+                              data-testid="batch-chip"
+                            >
+                              {batchReference(collection.batchId, collection.collectionDate)}
+                            </Link>
+                          )}
                         </td>
                         <td>
                           <span className="wc-hcf-code">{collection.hcfCode}</span>
@@ -1114,6 +1148,9 @@ const CollectionDetailModal = ({ collection, onClose, onVerify }: CollectionDeta
               </div>
             </div>
           </div>
+          {collection.batchId && (
+            <BatchInfo flush batchId={collection.batchId} collectionDate={collection.collectionDate} batchTotal={collection.batchTotal} batchCount={collection.batchCount} />
+          )}
         </div>
 
         <div className="wc-view-modal-footer">
@@ -1286,6 +1323,18 @@ const EditCollectionModal = ({ collection, onClose, onUpdate, loading }: EditCol
   const [formData, setFormData] = useState<{ weightKg: number }>({
     weightKg: collection.weightKg != null && !isNaN(Number(collection.weightKg)) ? Number(collection.weightKg) : 0,
   });
+  const [weightError, setWeightError] = useState<string | null>(null);
+
+  // Edit weight rule (the backend is authoritative and enforces the same): at least 0.01 KG, at most 2 decimals, never rounded.
+  const validateWeight = (value: number): string | null => {
+    if (!Number.isFinite(value) || value <= 0) return 'Enter a weight of at least 0.01 KG.';
+    const text = String(value);
+    if (!/^\d+(\.\d+)?$/.test(text)) return 'Enter a valid weight, for example 1.25.';
+    if (/\.\d{3,}$/.test(text)) return 'Weight can have at most 2 decimal places.';
+    if (value < 0.01) return 'Weight must be at least 0.01 KG.';
+    if (value > 99999999.99) return 'Weight cannot be more than 99999999.99 KG.';
+    return null;
+  };
 
   const formatDate = (dateStr: string) => {
     const date = new Date(dateStr);
@@ -1297,7 +1346,9 @@ const EditCollectionModal = ({ collection, onClose, onUpdate, loading }: EditCol
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (formData.weightKg <= 0) {
+    const error = validateWeight(formData.weightKg);
+    if (error) {
+      setWeightError(error);
       return;
     }
     onUpdate(formData);
@@ -1368,6 +1419,10 @@ const EditCollectionModal = ({ collection, onClose, onUpdate, loading }: EditCol
             </div>
           </div>
 
+          {collection.batchId && (
+            <BatchInfo batchId={collection.batchId} collectionDate={collection.collectionDate} batchTotal={collection.batchTotal} batchCount={collection.batchCount} />
+          )}
+
           <div className="wc-edit-form-section">
             <h3 className="wc-edit-section-title">COLLECTION DETAILS</h3>
             <div className="wc-edit-form-grid">
@@ -1380,11 +1435,21 @@ const EditCollectionModal = ({ collection, onClose, onUpdate, loading }: EditCol
                   step="0.01"
                   min="0.01"
                   value={formData.weightKg || ''}
-                  onChange={(e) => setFormData({ ...formData, weightKg: parseFloat(e.target.value) || 0 })}
+                  onChange={(e) => {
+                    const weightKg = parseFloat(e.target.value) || 0;
+                    setFormData({ ...formData, weightKg });
+                    setWeightError(e.target.value === '' ? null : validateWeight(weightKg));
+                  }}
                   required
                   className="wc-edit-input"
                   placeholder="Enter weight"
+                  aria-invalid={weightError ? true : undefined}
                 />
+                {weightError && (
+                  <div role="alert" style={{ color: '#b91c1c', fontSize: '12px', marginTop: '4px' }}>
+                    {weightError}
+                  </div>
+                )}
               </div>
             </div>
           </div>

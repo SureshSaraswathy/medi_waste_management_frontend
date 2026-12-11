@@ -15,6 +15,12 @@ import './barcodeGenerationPage.css';
 import '../desktop/dashboardPage.css';
 import { useEntitlements } from '../../context/EntitlementsContext';
 
+
+// The code printed on a label must be exactly the stored barcode_value (that is what the scan lookup matches).
+// The padded sequence number is only a fallback for a record that has no barcodeValue.
+const printedCodeOf = (l: { barcodeValue?: string; sequenceNumber: number }): string =>
+  l.barcodeValue || l.sequenceNumber.toString().padStart(13, '0');
+
 interface BarcodeLabelWithDetails extends BarcodeLabelResponse {
   hcfName?: string;
   companyName?: string;
@@ -774,11 +780,9 @@ const ViewBarcodeModal = ({ label, onClose }: ViewBarcodeModalProps) => {
   const previewQrRef = useRef<HTMLCanvasElement>(null);
   const printContainerRef = useRef<HTMLDivElement>(null);
 
-  // Generate barcode/QR code for preview - encode sequence number (13 digits)
+  // Generate barcode/QR code for preview - encode the stored barcode value
   useEffect(() => {
-    const displayValue = label.sequenceNumber 
-      ? label.sequenceNumber.toString().padStart(13, '0') 
-      : (label.barcodeValue || '').padStart(13, '0');
+    const displayValue = printedCodeOf(label);
 
     if (label.barcodeType === 'Barcode' && previewBarcodeRef.current) {
       try {
@@ -807,15 +811,13 @@ const ViewBarcodeModal = ({ label, onClose }: ViewBarcodeModalProps) => {
     }
   }, [label]);
 
-  // Print label only
+  // Print label only (encodes the stored barcode value)
   const handlePrint = () => {
     if (!printContainerRef.current) return;
     
     // Generate barcode/QR code for print - encode sequence number (13 digits)
     setTimeout(() => {
-      const displayValue = label.sequenceNumber 
-        ? label.sequenceNumber.toString().padStart(13, '0') 
-        : (label.barcodeValue || '').padStart(13, '0');
+      const displayValue = printedCodeOf(label);
 
       if (label.barcodeType === 'Barcode') {
         const svg = printContainerRef.current?.querySelector<SVGElement>('.barcode-svg');
@@ -905,9 +907,7 @@ const ViewBarcodeModal = ({ label, onClose }: ViewBarcodeModalProps) => {
 
                   {/* Sequence Number - Display as 13 digits */}
                   <div className="barcode-label-preview-barcode-number">
-                    {label.sequenceNumber 
-                      ? label.sequenceNumber.toString().padStart(13, '0') 
-                      : (label.barcodeValue || '0').padStart(13, '0')}
+                    {printedCodeOf(label)}
                   </div>
 
                   {/* HCF Unique ID - Always show */}
@@ -981,9 +981,7 @@ const ViewBarcodeModal = ({ label, onClose }: ViewBarcodeModalProps) => {
 
               {/* Sequence Number - Display as 13 digits */}
               <div className="barcode-label-preview-barcode-number">
-                {label.sequenceNumber 
-                  ? label.sequenceNumber.toString().padStart(13, '0') 
-                  : (label.barcodeValue || '0').padStart(13, '0')}
+                {printedCodeOf(label)}
               </div>
 
               {/* HCF Unique ID - Always show */}
@@ -1021,9 +1019,7 @@ const ModifyBarcodeModal = ({ label, onClose, onSave }: ModifyBarcodeModalProps)
   };
 
   // Format sequence number as 13 digits
-  const formattedSequenceNumber = label.sequenceNumber 
-    ? label.sequenceNumber.toString().padStart(13, '0') 
-    : (label.barcodeValue || '').padStart(13, '0');
+  const formattedSequenceNumber = printedCodeOf(label);
 
   return (
     <div className="modal-overlay bg-filter-modal-overlay" onClick={onClose}>

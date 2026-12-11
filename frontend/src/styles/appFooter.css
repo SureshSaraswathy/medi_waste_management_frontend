@@ -25,7 +25,7 @@
  * No page file renders or imports anything for the footer. The text lives in ONE place: --app-copyright-text below.
  */
 :root {
-  --app-copyright-text: '\00A9  Copyright TpointTech.com. All Rights Reserved.';
+  --app-copyright-text: '\00A9  Copyright QuadrupleIndia.com. All Rights Reserved.';
 }
 
 /* The mobile content area becomes a flex column so the footer can sit at the bottom of short pages, like on desktop.

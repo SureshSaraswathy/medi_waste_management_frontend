@@ -1,0 +1,61 @@
+/* Waste Collection | Bulk Collection tabs (slate palette of the Waste Collection page) */
+.tx-subnav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 16px;
+  padding: 6px;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.tx-subnav-title {
+  padding: 0 10px 0 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  color: #64748b;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.tx-subnav-link {
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #475569;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.tx-subnav-link:hover {
+  background: #e2e8f0;
+  color: #1e293b;
+}
+.tx-subnav-link--active {
+  background: #0f172a;
+  color: #ffffff;
+}
+.tx-subnav-link--active:hover {
+  background: #0f172a;
+  color: #ffffff;
+}
+
+@media (max-width: 600px) {
+  .tx-subnav {
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .tx-subnav-title {
+    display: none;
+  }
+  .tx-subnav-link {
+    flex: 1 1 0;
+    min-width: 0;
+    text-align: center;
+    padding: 10px 6px;
+    font-size: 13px;
+  }
+}

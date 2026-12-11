@@ -37,6 +37,14 @@ export interface MenuConfigResponse {
 // Do not hardcode role names on the frontend.
 // Use permissions returned by the backend (`*` wildcard indicates full access).
 
+/** The backend refused the token itself (401): the session is over, which is not the same as "this user has no permissions". */
+export class SessionExpiredError extends Error {
+  constructor() {
+    super('Session expired');
+    this.name = 'SessionExpiredError';
+  }
+}
+
 /**
  * Fetch user permissions from backend
  */
@@ -53,6 +61,7 @@ export const fetchUserPermissions = async (token: string): Promise<string[]> => 
           Authorization: `Bearer ${token}`,
         },
       });
+      if (response.status === 401) throw new SessionExpiredError(); // the token itself was refused: no point trying the fallback
       if (!response.ok) throw new Error('Failed to fetch permissions');
       return response.json();
     };
@@ -62,7 +71,8 @@ export const fetchUserPermissions = async (token: string): Promise<string[]> => 
       // { success, data: { userId, permissions: string[], isSuperAdmin } }
       const perms = result?.data?.permissions;
       return (Array.isArray(perms) ? perms : []) as string[];
-    } catch {
+    } catch (e) {
+      if (e instanceof SessionExpiredError) throw e;
       // Fallback to /permissions/me (flat list) if needed
     }
 
@@ -74,6 +84,7 @@ export const fetchUserPermissions = async (token: string): Promise<string[]> => 
       },
     });
 
+    if (response.status === 401) throw new SessionExpiredError();
     if (!response.ok) {
       throw new Error('Failed to fetch permissions');
     }
@@ -81,6 +92,7 @@ export const fetchUserPermissions = async (token: string): Promise<string[]> => 
     const result = await response.json();
     return (result?.data || []) as string[];
   } catch (error) {
+    if (error instanceof SessionExpiredError) throw error;
     console.error('Error fetching permissions:', error);
     return [];
   }

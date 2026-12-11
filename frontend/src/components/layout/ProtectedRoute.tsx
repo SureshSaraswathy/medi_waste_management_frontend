@@ -4,6 +4,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { User } from '../../context/AuthContext';
 import { useEntitlements } from '../../context/EntitlementsContext';
 import { isRouteEntitled } from '../../utils/entitlements';
+import { canOpenReportPath } from '../../utils/reportPermissions';
 import NotLicensedPage from '../../pages/desktop/NotLicensedPage';
 import AppLogoImage from '../common/AppLogoImage';
 
@@ -76,6 +77,12 @@ const ProtectedRoute = ({ roles, children }: Props) => {
   // isRouteEntitled. A customer user holding '*' is licensed like any other customer user.
   if (!isRouteEntitled(location.pathname)) {
     return <NotLicensedPage />;
+  }
+
+  // A report whose data the user's role cannot read opens the Not Authorized page instead of a page that fails to load.
+  // (Entitlement is checked first: a report the customer has not bought says "not licensed".) The backend still enforces both.
+  if (!canOpenReportPath(perms, location.pathname)) {
+    return <Navigate to="/not-authorized" replace state={{ from: location.pathname }} />;
   }
 
   return <>{children}</>;
