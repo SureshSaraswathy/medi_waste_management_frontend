@@ -13,7 +13,7 @@ export interface BarcodeLookupResponse {
   hcfId: string;
   hcfCode: string;
   hcfName: string;
-  wasteColor: 'Yellow' | 'Red' | 'White';
+  wasteColor: 'Yellow' | 'Red' | 'White' | 'Blue';
   sequenceNumber?: string;
 }
 
@@ -22,7 +22,7 @@ export interface CreateWasteCollectionRequest {
   collectionDate: string;
   companyId: string;
   hcfId: string;
-  wasteColor: 'Yellow' | 'Red' | 'White';
+  wasteColor: 'Yellow' | 'Red' | 'White' | 'Blue';
   weightKg?: number | null;
   status?: 'Pending' | 'Collected' | 'In Transit' | 'Processed' | 'Disposed';
   routeAssignmentId?: string | null;
@@ -43,13 +43,17 @@ export interface WasteCollectionResponse {
   collectionDate: string;
   companyId: string;
   hcfId: string;
-  wasteColor: 'Yellow' | 'Red' | 'White';
+  wasteColor: 'Yellow' | 'Red' | 'White' | 'Blue';
   weightKg?: number | null;
   status: 'Pending' | 'Collected' | 'In Transit' | 'Processed' | 'Disposed';
   routeAssignmentId?: string | null;
   collectedBy?: string | null;
   collectedAt?: string | null;
   notes?: string | null;
+  /** Read-only, only on records saved by Bulk Collection. */
+  batchId?: string | null;
+  batchTotal?: number | null;
+  batchCount?: number | null;
   createdBy?: string | null;
   createdOn: string;
   modifiedBy?: string | null;

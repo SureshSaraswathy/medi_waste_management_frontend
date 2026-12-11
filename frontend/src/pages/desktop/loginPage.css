@@ -59,6 +59,17 @@ html:has(.login-page-template) {
   padding: 0 20px;
 }
 
+/* Application logo on the dark panel: a white rounded tile (the image's own padding and background), logo about 96px tall, ratio kept */
+.login-logo {
+  box-sizing: border-box;
+  max-height: 116px !important; /* beats the component's inline maxHeight */
+  max-width: 100%;
+  padding: 10px;
+  background: #ffffff;
+  border-radius: 12px;
+  object-fit: contain;
+}
+
 .left-panel-title {
   font-size: 32px;
   font-weight: 700;
@@ -488,6 +499,7 @@ html:has(.login-page-template) {
   .login-template-wrapper {
     grid-template-columns: 1fr;
     min-height: auto;
+    margin: auto; /* centres when it fits, and top-aligns (instead of clipping the logo and heading above the screen) when it is taller than the screen */
   }
 
   .login-left-panel {
@@ -509,6 +521,10 @@ html:has(.login-page-template) {
 }
 
 @media (max-width: 640px) {
+  .login-logo {
+    max-height: 96px !important;
+  }
+
   .login-page-template {
     padding: 10px;
   }

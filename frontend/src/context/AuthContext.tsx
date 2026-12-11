@@ -8,7 +8,7 @@ import {
   useState,
 } from 'react';
 import { loginRequest, registerUserRequest, sendOTPEmail, loginWithOTP } from '../services/authService';
-import { fetchUserPermissions } from '../services/permissionService';
+import { fetchUserPermissions, SessionExpiredError } from '../services/permissionService';
 
 type Role = 'admin' | 'manager' | 'staff' | 'viewer' | 'superadmin';
 
@@ -109,7 +109,7 @@ export const AuthProvider = ({ children }: PropsWithChildren) => {
               localStorage.removeItem(PERMISSIONS_STORAGE_KEY);
               setUser(null);
               setPermissions([]);
-              setPermissionsLoaded(true);
+              setPermissionsReady(true);
             }
           } else {
             // Invalid user data, remove it
@@ -118,7 +118,7 @@ export const AuthProvider = ({ children }: PropsWithChildren) => {
             setUser(null);
             localStorage.removeItem(PERMISSIONS_STORAGE_KEY);
             setPermissions([]);
-            setPermissionsLoaded(true);
+            setPermissionsReady(true);
           }
         } else {
           setUser(null);
@@ -179,6 +179,10 @@ export const AuthProvider = ({ children }: PropsWithChildren) => {
   useEffect(() => {
     const loadPermissions = async () => {
       if (!user?.token) {
+        // While the stored session is still being read (first mount) the storage effect above owns these flags. Marking
+        // permissions "ready" here with no user yet would let ProtectedRoute see an empty list for one render and send a
+        // user who opened (or refreshed) a protected URL to Not Authorized before their permissions were even requested.
+        if (loading) return;
         setPermissions([]);
         setPermissionsLoading(false);
         setPermissionsReady(true);
@@ -195,10 +199,13 @@ export const AuthProvider = ({ children }: PropsWithChildren) => {
         } catch {
           // ignore
         }
-      } catch {
+      } catch (err) {
         // If permission fetch fails, do NOT keep any cached permissions.
         // This prevents stale menus after role permission updates.
         setPermissions([]);
+        // An expired / invalid token is a signed-out user, not a user without permissions: end the session so ProtectedRoute
+        // sends them to login (remembering the requested URL) instead of leaving them on Not Authorized.
+        if (err instanceof SessionExpiredError) persist(null);
         try {
           localStorage.removeItem(PERMISSIONS_STORAGE_KEY);
         } catch {
@@ -210,7 +217,7 @@ export const AuthProvider = ({ children }: PropsWithChildren) => {
       }
     };
     loadPermissions();
-  }, [user?.token]);
+  }, [user?.token, persist]);
 
   const login = useCallback(async (email: string, password: string, channel?: 'mobile') => {
     setLoading(true);

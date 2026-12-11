@@ -1,0 +1,599 @@
+/* Bulk Collection: the full-page workflow, the batch pages and the small additions on the Waste Collection page.
+   Colours, radii and button styles follow wasteCollectionPage.css (slate palette, 8px / 12px radii). */
+
+/* ---- entry button (Waste Collection page header) and list indicators ---- */
+.wc-btn--bulk {
+  background: #0f172a;
+  color: #ffffff;
+}
+.wc-btn--bulk:hover:not(:disabled) {
+  background: #1e293b;
+}
+
+.wc-batch-chip {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #334155;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.wc-batch-chip:hover {
+  background: #e2e8f0;
+  border-color: #94a3b8;
+}
+
+/* read-only batch information inside the Edit and View modals */
+.wc-batch-info {
+  margin: 0 24px 8px;
+  padding: 12px 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+}
+.wc-batch-info--flush {
+  margin: 14px 0 0;
+}
+.wc-batch-info-title {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  color: #64748b;
+  text-transform: uppercase;
+}
+.wc-batch-info dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px 16px;
+  margin: 0;
+}
+.wc-batch-info dt {
+  font-size: 12px;
+  color: #64748b;
+}
+.wc-batch-info dd {
+  margin: 2px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+/* ---- page card (the Bulk Collection workflow and the batch pages) ---- */
+.bk-page-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+  overflow: hidden;
+}
+.bk-body {
+  padding: 8px 24px 16px;
+}
+.bk-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 16px 24px;
+  border-top: 1px solid #e2e8f0;
+}
+.bk-footer--tight {
+  padding: 8px 0 0;
+  border-top: none;
+}
+
+/* ---- sections and fields ---- */
+.bk-section {
+  padding: 14px 0;
+  border-bottom: 1px solid #f1f5f9;
+}
+.bk-section:last-of-type {
+  border-bottom: none;
+}
+.bk-section-title {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #475569;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.bk-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+.bk-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.bk-field--weight {
+  max-width: 280px;
+}
+.bk-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #334155;
+}
+.bk-label em {
+  color: #dc2626;
+  font-style: normal;
+}
+.bk-field select,
+.bk-field input,
+.bk-scan-input {
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 14px;
+  color: #1e293b;
+  background: #ffffff;
+  min-width: 0;
+}
+.bk-field select:focus,
+.bk-field input:focus,
+.bk-scan-input:focus {
+  outline: 2px solid #94a3b8;
+  outline-offset: 1px;
+}
+.bk-field select:disabled,
+.bk-field input:disabled,
+.bk-scan-input:disabled {
+  background: #f1f5f9;
+  color: #94a3b8;
+  cursor: not-allowed;
+}
+
+/* ---- scanning ---- */
+.bk-scan-row {
+  display: flex;
+  gap: 10px;
+}
+.bk-scan-input {
+  flex: 1;
+  font-size: 16px; /* 16px keeps mobile browsers from zooming into the field */
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.bk-status-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  margin: 10px 0 6px;
+  font-size: 13px;
+  color: #475569;
+}
+.bk-count {
+  font-weight: 700;
+  color: #0f172a;
+}
+.bk-colour {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+.bk-checking {
+  color: #b45309;
+}
+.bk-note {
+  font-size: 13px;
+  color: #475569;
+}
+.bk-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  vertical-align: middle;
+}
+.bk-swatch--yellow { background: #fbbf24; }
+.bk-swatch--red { background: #ef4444; }
+.bk-swatch--blue { background: #3b82f6; }
+.bk-swatch--white { background: #ffffff; border-color: #94a3b8; }
+
+/* ---- tables ---- */
+.bk-table-wrap {
+  margin-top: 8px;
+  overflow-x: auto;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+.bk-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.bk-table th {
+  text-align: left;
+  padding: 8px 12px;
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  white-space: nowrap;
+}
+.bk-table td {
+  padding: 8px 12px;
+  border-top: 1px solid #f1f5f9;
+  color: #1e293b;
+  vertical-align: middle;
+}
+.bk-table tfoot td {
+  background: #f8fafc;
+}
+.bk-num {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+}
+.bk-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: nowrap;
+}
+.bk-empty {
+  text-align: center;
+  color: #94a3b8;
+  padding: 18px 12px !important;
+}
+.bk-row--bad {
+  background: #fef2f2;
+}
+.bk-remove {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+.bk-remove:hover:not(:disabled) {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+/* ---- messages ---- */
+.bk-ok {
+  color: #15803d;
+  font-weight: 600;
+}
+.bk-error {
+  color: #b91c1c;
+  font-size: 13px;
+}
+.bk-weight-error {
+  margin-top: 6px;
+}
+.bk-error-banner {
+  margin: 12px 0 0;
+  padding: 10px 14px;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  background: #fef2f2;
+  color: #991b1b;
+  font-size: 14px;
+}
+.bk-rejected {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border: 1px solid #fed7aa;
+  border-radius: 8px;
+  background: #fff7ed;
+  font-size: 13px;
+}
+.bk-rejected-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  color: #9a3412;
+}
+.bk-rejected ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.bk-link {
+  background: none;
+  border: none;
+  color: #475569;
+  text-decoration: underline;
+  cursor: pointer;
+  font-size: 13px;
+}
+.bk-pill {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+}
+.bk-pill--pending { background: #fb923c; color: #ffffff; }
+.bk-pill--collected { background: #22c55e; color: #ffffff; }
+.bk-pill--other { background: #64748b; color: #ffffff; }
+.bk-pill--deleted { background: #e2e8f0; color: #64748b; }
+
+/* ---- buttons ---- */
+.bk-btn {
+  height: 40px;
+  padding: 0 22px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.bk-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.bk-btn--primary { background: #0f172a; color: #ffffff; }
+.bk-btn--primary:hover:not(:disabled) { background: #1e293b; }
+.bk-btn--secondary { background: #ffffff; color: #475569; border-color: #cbd5e1; }
+.bk-btn--secondary:hover:not(:disabled) { background: #f8fafc; border-color: #94a3b8; }
+.bk-btn--danger { background: #b91c1c; color: #ffffff; }
+.bk-btn--danger:hover:not(:disabled) { background: #991b1b; }
+
+/* ---- confirmation overlay (inside the modal) ---- */
+.bk-confirm-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 1100;
+}
+.bk-confirm {
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 20px 24px;
+  width: 100%;
+  max-width: 460px;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+}
+.bk-confirm h3 {
+  margin: 0 0 12px;
+  font-size: 18px;
+  color: #1e293b;
+}
+
+/* ---- summary lists (confirmation, success, batch view) ---- */
+.bk-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px 16px;
+  margin: 0 0 12px;
+}
+.bk-summary dt {
+  font-size: 12px;
+  color: #64748b;
+}
+.bk-summary dd {
+  margin: 2px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: #1e293b;
+  word-break: break-word;
+}
+.bk-success-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 16px 0 14px;
+  padding: 12px 16px;
+  border: 1px solid #bbf7d0;
+  border-radius: 8px;
+  background: #f0fdf4;
+  color: #166534;
+}
+
+/* ---- batch view ---- */
+.bk-batch-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+/* ---- tablet / mobile ---- */
+@media (max-width: 768px) {
+  .bk-footer {
+    padding: 14px 16px;
+  }
+  .bk-body {
+    padding: 4px 16px 12px;
+  }
+  .bk-grid {
+    grid-template-columns: 1fr;
+  }
+  .bk-field--weight {
+    max-width: none;
+  }
+  .bk-footer .bk-btn {
+    flex: 1;
+  }
+  .bk-scan-row .bk-btn {
+    padding: 0 16px;
+  }
+  .wc-batch-info {
+    margin: 0 16px 8px;
+  }
+  /* the company and HCF columns repeat what was selected above: hide them so the Validation column stays visible */
+  .bk-items th:nth-child(4),
+  .bk-items td:nth-child(4),
+  .bk-items th:nth-child(5),
+  .bk-items td:nth-child(5) {
+    display: none;
+  }
+}
+
+/* ---- Bulk Collection history page ---- */
+.bk-back {
+  margin: 0 0 12px;
+}
+.bk-back a {
+  font-size: 14px;
+  font-weight: 600;
+  color: #475569;
+  text-decoration: none;
+}
+.bk-back a:hover {
+  color: #0f172a;
+  text-decoration: underline;
+}
+.bk-link-btn {
+  text-decoration: none;
+  align-items: center;
+  justify-content: center;
+}
+.bk-filters {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px 16px;
+  align-items: end;
+  margin: 0 0 16px;
+  padding: 16px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+}
+.bk-field--search {
+  grid-column: span 3;
+}
+.bk-filter-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  grid-column: span 2;
+}
+.bk-table-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.bk-pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.bk-pager .bk-btn {
+  height: 34px;
+  padding: 0 14px;
+}
+
+@media (max-width: 1100px) {
+  .bk-filters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .bk-field--search,
+  .bk-filter-actions {
+    grid-column: span 3;
+  }
+}
+@media (max-width: 768px) {
+  .bk-filters {
+    grid-template-columns: 1fr 1fr;
+    padding: 12px;
+  }
+  .bk-field--search,
+  .bk-filter-actions {
+    grid-column: span 2;
+  }
+  .wc-header-actions .bk-link-btn {
+    width: 100%;
+  }
+}
+
+/* ---- narrow screens: the app keeps its sidebar rail, leaving ~320px for content ---- */
+.bk-field {
+  min-width: 0;
+}
+.bk-field input,
+.bk-field select {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.wc-table-container.bk-scroll-x {
+  overflow-x: auto;
+}
+.wc-table-container.bk-scroll-x .wc-table {
+  min-width: 920px;
+}
+.bk-nowrap {
+  white-space: nowrap;
+}
+@media (max-width: 520px) {
+  .bk-filters {
+    grid-template-columns: 1fr;
+  }
+  .bk-field--search,
+  .bk-filter-actions {
+    grid-column: span 1;
+  }
+  .bk-filter-actions .bk-btn {
+    flex: 1;
+  }
+  .bk-summary {
+    grid-template-columns: 1fr 1fr;
+  }
+  .bk-table-footer {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+@media (max-width: 520px) {
+  /* keep # | Barcode | Validation | remove visible: the colour is already shown above the table */
+  .bk-items th:nth-child(3),
+  .bk-items td:nth-child(3) {
+    display: none;
+  }
+}
+@media (max-width: 520px) {
+  .bk-btn {
+    padding: 0 14px;
+  }
+  .bk-batch-actions > div {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+}
+
+/* ---- cancelled batches stay visible in the history, clearly marked and without a Cancel action ---- */
+.wc-status-badge.bk-badge-cancelled {
+  background: #64748b;
+  color: #ffffff;
+}
+.bk-row--cancelled td {
+  color: #64748b;
+}
+.bk-row--cancelled .wc-barcode-display {
+  text-decoration: line-through;
+}

@@ -124,7 +124,7 @@ const TriStateCheckbox: React.FC<{
 
 const PermissionConfigurationPage: React.FC = () => {
   useEntitlements(); // re-render the sidebar when the customer's entitlements change
-  const { permissions, logout } = useAuth();
+  const { permissions, logout, user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [isSidebarCollapsed, setIsSidebarCollapsed] = React.useState(false);
@@ -171,7 +171,10 @@ const PermissionConfigurationPage: React.FC = () => {
           const c = await companyService.getAllCompanies(true);
           setCompanies(c);
           if (!selectedCompanyId && c.length > 0) {
-            setSelectedCompanyId(c[0].id);
+            // the signed-in user's own company when it is in the list (a customer); otherwise the first one (the platform SuperAdmin, whose
+            // company is the system company and is not a customer): never another customer's company by default
+            const own = user?.companyId ? c.find((x) => x.id === user.companyId) : undefined;
+            setSelectedCompanyId((own ?? c[0]).id);
           }
         }
 

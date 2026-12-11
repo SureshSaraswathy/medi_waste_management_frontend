@@ -80,6 +80,20 @@ const TransactionPage = () => {
       path: '/transaction/waste-collection',
     },
     {
+      id: 'bulk-collection',
+      title: 'Bulk Collection',
+      description: 'Collect many barcodes of one HCF in a single batch and review batches',
+      icon: (
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <rect x="3" y="3" width="7" height="7"></rect>
+          <rect x="14" y="3" width="7" height="7"></rect>
+          <rect x="3" y="14" width="7" height="7"></rect>
+          <rect x="14" y="14" width="7" height="7"></rect>
+        </svg>
+      ),
+      path: '/transaction/waste-collection/bulk',
+    },
+    {
       id: 'waste-transaction-data',
       title: 'Waste Transaction Data',
       description: 'View and manage all waste transaction records',
@@ -244,6 +258,7 @@ const TransactionPage = () => {
     'route-assignment': 'ROUTE_ASSIGNMENT_VIEW',
     'barcode-generation': 'BARCODE_LABEL_VIEW',
     'waste-collection': 'WASTE_COLLECTION_VIEW',
+    'bulk-collection': 'WASTE_COLLECTION_VIEW',
     'waste-transaction-data': 'WASTE_TRANSACTION_VIEW',
     'vehicle-wise-waste-collection': 'VEHICLE_WASTE_COLLECTION_VIEW',
     'waste-processing': 'WASTE_PROCESS_VIEW',

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import PageHeader from '../../components/layout/PageHeader';
@@ -7,6 +7,7 @@ import '../desktop/dashboardPage.css';
 import toast from 'react-hot-toast';
 import { getDesktopSidebarNavItems } from '../../utils/desktopSidebarNav';
 import { useEntitlements } from '../../context/EntitlementsContext';
+import { permissionAdminService } from '../../services/permissionAdminService';
 
 interface Company {
   id: string;
@@ -59,43 +60,31 @@ const RolesPermissionsPage = () => {
     'Route Master',
   ];
 
-  // Permissions modules based on image
-  const permissionModules: Record<string, Permission[]> = {
-    'Home': [
-      { id: 'home-view', name: 'View Home', code: 'HOME_VIEW', module: 'Home' },
-    ],
-    'Recon Onboarding': [
-      { id: 'recon-onboarding-view', name: 'View Recon Onboarding', code: 'RECON_ONBOARDING_VIEW', module: 'Recon Onboarding' },
-      { id: 'recon-onboarding-create', name: 'Create Recon Onboarding', code: 'RECON_ONBOARDING_CREATE', module: 'Recon Onboarding' },
-      { id: 'recon-onboarding-edit', name: 'Edit Recon Onboarding', code: 'RECON_ONBOARDING_EDIT', module: 'Recon Onboarding' },
-    ],
-    'Recon Configuration': [
-      { id: 'recon-config-view', name: 'View Recon Configuration', code: 'RECON_CONFIG_VIEW', module: 'Recon Configuration' },
-      { id: 'recon-config-edit', name: 'Edit Recon Configuration', code: 'RECON_CONFIG_EDIT', module: 'Recon Configuration' },
-    ],
-    'Recon XOXO': [
-      { id: 'recon-xoxo-view', name: 'View Recon XOXO', code: 'RECON_XOXO_VIEW', module: 'Recon XOXO' },
-      { id: 'recon-xoxo-create', name: 'Create Recon XOXO', code: 'RECON_XOXO_CREATE', module: 'Recon XOXO' },
-    ],
-    'Funding': [
-      { id: 'funding-view', name: 'View Funding', code: 'FUNDING_VIEW', module: 'Funding' },
-      { id: 'funding-approve', name: 'Approve Funding', code: 'FUNDING_APPROVE', module: 'Funding' },
-    ],
-    'Reports': [
-      { id: 'reports-view', name: 'View Reports', code: 'REPORTS_VIEW', module: 'Reports' },
-      { id: 'reports-export', name: 'Export Reports', code: 'REPORTS_EXPORT', module: 'Reports' },
-    ],
-    'Masters': [
-      { id: 'masters-view', name: 'View Masters', code: 'MASTERS_VIEW', module: 'Masters' },
-      { id: 'masters-create', name: 'Create Masters', code: 'MASTERS_CREATE', module: 'Masters' },
-      { id: 'masters-edit', name: 'Edit Masters', code: 'MASTERS_EDIT', module: 'Masters' },
-      { id: 'masters-delete', name: 'Delete Masters', code: 'MASTERS_DELETE', module: 'Masters' },
-    ],
-    'Camspay Exceptions': [
-      { id: 'camspay-view', name: 'View Camspay Exceptions', code: 'CAMSPAY_VIEW', module: 'Camspay Exceptions' },
-      { id: 'camspay-resolve', name: 'Resolve Camspay Exceptions', code: 'CAMSPAY_RESOLVE', module: 'Camspay Exceptions' },
-    ],
-  };
+  // The permission catalogue is the application's own (GET /permissions: active permissions grouped by module), the same list the
+  // Permission Configuration page shows. It replaces a hard-coded list of Recon / Funding / Camspay / Masters codes that came from
+  // another product's template and mostly do not exist in this application's permissions table.
+  const [permissionModules, setPermissionModules] = useState<Record<string, Permission[]>>({});
+  useEffect(() => {
+    let cancelled = false;
+    permissionAdminService
+      .listPermissions()
+      .then((items) => {
+        if (cancelled) return;
+        const grouped: Record<string, Permission[]> = {};
+        for (const p of items) {
+          if (p.isActive === false) continue;
+          const moduleName = p.moduleName && p.moduleName.trim() ? p.moduleName.trim() : 'General';
+          (grouped[moduleName] = grouped[moduleName] || []).push({ id: p.permissionCode, name: p.permissionName, code: p.permissionCode, module: moduleName });
+        }
+        setPermissionModules(grouped);
+      })
+      .catch(() => {
+        if (!cancelled) setPermissionModules({}); // no made-up list when the catalogue cannot be read
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Companies from Company Master - Load active companies only
   const [companies] = useState<Company[]>([

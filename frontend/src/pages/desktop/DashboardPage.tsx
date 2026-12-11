@@ -34,6 +34,13 @@ import NotificationBell from '../../components/NotificationBell';
 import { getDesktopSidebarNavItems } from '../../utils/desktopSidebarNav';
 import { useEntitlements } from '../../context/EntitlementsContext';
 
+/**
+ * A widget may only call a dashboard API: "/dashboard/..." (optionally with the "/api/v1" prefix) that its own configuration names.
+ * A missing or malformed endpoint means the widget is not configured: nothing is guessed and no request is made.
+ */
+const isValidWidgetEndpoint = (endpoint: unknown): endpoint is string =>
+  typeof endpoint === 'string' && /^(\/api\/v1)?\/dashboard\/[A-Za-z0-9][A-Za-z0-9_\-\/]*(\?\S*)?$/.test(endpoint.trim());
+
 // Lazy load widget components for better performance
 const WidgetRenderer: React.FC<{ widget: WidgetConfig; permissions: Record<string, boolean>; isPreviewMode: boolean }> = ({
   widget,
@@ -43,6 +50,8 @@ const WidgetRenderer: React.FC<{ widget: WidgetConfig; permissions: Record<strin
   const [widgetData, setWidgetData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [errorStatus, setErrorStatus] = useState<number | null>(null); // HTTP status of the failed request (403 = not allowed / account not linked to a customer)
+  const [retryTick, setRetryTick] = useState(0); // the Retry button re-runs the load once; there is no automatic retry
 
   // Validate widget before processing
   if (!widget || typeof widget !== 'object' || Array.isArray(widget)) {
@@ -80,8 +89,8 @@ const WidgetRenderer: React.FC<{ widget: WidgetConfig; permissions: Record<strin
       widgetType: widget.type,
     });
     
-    if (!widget.dataSource?.endpoint) {
-      console.warn(`[WidgetRenderer] Widget ${widget.id} has no dataSource.endpoint, skipping API call`, {
+    if (!isValidWidgetEndpoint(widget.dataSource?.endpoint)) {
+      console.warn(`[WidgetRenderer] Widget ${widget.id} has no valid dataSource.endpoint, skipping API call`, {
         widgetId: widget.id,
         widgetTitle: widget.title,
         widgetType: widget.type,
@@ -103,11 +112,19 @@ const WidgetRenderer: React.FC<{ widget: WidgetConfig; permissions: Record<strin
       return;
     }
 
-    const loadData = async () => {
+    let inFlight = false;
+    const loadData = async (background = false) => {
+      // A scheduled refresh never overlaps a request that is still running and does not run while the tab is hidden.
+      if (background && (inFlight || (typeof document !== 'undefined' && document.hidden))) return;
+      inFlight = true;
       try {
-        setLoading(true);
-        setError(null);
-        
+        // Only the first load (and Retry) shows the loading state; a scheduled refresh updates the value in place.
+        if (!background) {
+          setLoading(true);
+          setError(null);
+          setErrorStatus(null);
+        }
+
         console.log(`[WidgetRenderer] Loading data for widget:`, {
           id: widget.id,
           type: widget.type,
@@ -117,6 +134,8 @@ const WidgetRenderer: React.FC<{ widget: WidgetConfig; permissions: Record<strin
         
         // Fetch data from backend dashboard API
         const data = await fetchWidgetData(widget);
+        setError(null); // a successful request (including a scheduled refresh) clears an earlier error
+        setErrorStatus(null);
         
         console.log(`[WidgetRenderer] Data loaded for widget ${widget.id}:`, {
           data,
@@ -139,9 +158,11 @@ const WidgetRenderer: React.FC<{ widget: WidgetConfig; permissions: Record<strin
         console.error(`[WidgetRenderer] Error stack:`, err?.stack);
         console.error(`[WidgetRenderer] Widget config:`, widget);
         setError('Failed to load data');
+        setErrorStatus(typeof err?.status === 'number' ? err.status : null);
         // Set default data on error to prevent widget from breaking
         setWidgetData({ value: 0 });
       } finally {
+        inFlight = false;
         setLoading(false);
       }
     };
@@ -151,7 +172,7 @@ const WidgetRenderer: React.FC<{ widget: WidgetConfig; permissions: Record<strin
     // Auto-refresh if refreshInterval is configured
     let refreshInterval: NodeJS.Timeout | null = null;
     if (widget.dataSource.refreshInterval && widget.dataSource.refreshInterval > 0) {
-      refreshInterval = setInterval(loadData, widget.dataSource.refreshInterval * 1000);
+      refreshInterval = setInterval(() => loadData(true), widget.dataSource.refreshInterval * 1000);
     }
 
     return () => {
@@ -159,10 +180,61 @@ const WidgetRenderer: React.FC<{ widget: WidgetConfig; permissions: Record<strin
         clearInterval(refreshInterval);
       }
     };
-  }, [widget, canView]);
+  }, [widget, canView, retryTick]);
 
   if (!canView) {
     return null;
+  }
+
+  // Not configured (no / invalid endpoint): say so instead of showing a value, and never call an API for it.
+  if (!isValidWidgetEndpoint(widget.dataSource?.endpoint)) {
+    return (
+      <div className="widget-panel">
+        <div className="widget-panel__header">
+          <h3 className="widget-panel__title">{widget.title}</h3>
+        </div>
+        <div className="widget-panel__body">
+          <div className="widget-empty-state">
+            <p>This KPI is not configured. Please configure its data source.</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // 403: the server refused this data for this account (e.g. the account is not linked to a customer). A retry cannot fix that, so say so and offer none.
+  if (!loading && error && errorStatus === 403) {
+    return (
+      <div className="widget-panel">
+        <div className="widget-panel__header">
+          <h3 className="widget-panel__title">{widget.title}</h3>
+        </div>
+        <div className="widget-panel__body">
+          <div className="widget-empty-state" role="alert">
+            <p>You do not have access to this data. Your account may not be linked to a customer. Please contact your administrator.</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // The request failed: say so (instead of showing a made-up 0) and offer one controlled retry.
+  if (!loading && error) {
+    return (
+      <div className="widget-panel">
+        <div className="widget-panel__header">
+          <h3 className="widget-panel__title">{widget.title}</h3>
+        </div>
+        <div className="widget-panel__body">
+          <div className="widget-empty-state" role="alert">
+            <p>Unable to load data.</p>
+            <button type="button" onClick={() => setRetryTick((n) => n + 1)} style={{ marginTop: 8, padding: '4px 12px', cursor: 'pointer' }}>
+              Retry
+            </button>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   // Normalize widget type (handle variations from backend)
@@ -173,6 +245,21 @@ const WidgetRenderer: React.FC<{ widget: WidgetConfig; permissions: Record<strin
   switch (normalizedType) {
     case 'metric':
     case 'kpi':
+      if (!loading && widgetData?.noData) {
+        // the API answered without any value: say so rather than showing 0
+        return (
+          <div className="widget-panel widget-panel--metric">
+            <div className="widget-panel__header">
+              <h3 className="widget-panel__title">{widget.title}</h3>
+            </div>
+            <div className="widget-panel__body">
+              <div className="widget-empty-state">
+                <p>{widgetData?.unsupported ? 'Not available yet' : 'No data available'}</p>
+              </div>
+            </div>
+          </div>
+        );
+      }
       return (
         <MetricWidget
           title={widget.title}
@@ -273,7 +360,9 @@ const WidgetRenderer: React.FC<{ widget: WidgetConfig; permissions: Record<strin
 
 const DashboardPage: React.FC = () => {
   useEntitlements(); // re-render the sidebar when the customer's entitlements change
-  const { user, permissions: userPermissions, logout, permissionsLoaded } = useAuth();
+  // AuthContext exposes this flag as `permissionsReady` (it has no `permissionsLoaded`: reading that name gave `undefined`, so for every
+  // user without the wildcard permission the dashboard waited for permissions forever and never requested its configuration).
+  const { user, permissions: userPermissions, logout, permissionsReady: permissionsLoaded } = useAuth();
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const [widgets, setWidgets] = useState<WidgetConfig[]>([]);
@@ -531,138 +620,8 @@ const DashboardPage: React.FC = () => {
             widget.dataSource = {};
           }
           
-          // If endpoint is missing, try to construct it from widget ID, title, or type
-          if (!widget.dataSource.endpoint) {
-            // Try to infer endpoint from widget ID, title, or type
-            const widgetId = widget.id.toLowerCase();
-            const widgetTitle = (widget.title || '').toLowerCase();
-            const searchText = `${widgetId} ${widgetTitle}`;
-            
-            let inferredEndpoint: string | null = null;
-            
-            // Check by ID patterns first (most reliable for saved widgets)
-            // Check for common widget ID patterns
-            if (widgetId.includes('total-invoices') || widgetId.includes('totalinvoices') || widgetId.startsWith('metric-total-invoices')) {
-              inferredEndpoint = '/dashboard/kpi/total-invoices';
-            } else if (widgetId.includes('pending-invoices') || widgetId.includes('pendinginvoices') || widgetId.startsWith('metric-pending-invoices')) {
-              inferredEndpoint = '/dashboard/kpi/pending-invoices';
-            } else if (widgetId.includes('total-revenue') || widgetId.includes('totalrevenue') || widgetId.startsWith('metric-total-revenue')) {
-              inferredEndpoint = '/dashboard/kpi/total-revenue';
-            } else if (widgetId.includes('pending-payments') || widgetId.includes('pendingpayments') || widgetId.startsWith('metric-pending-payments')) {
-              inferredEndpoint = '/dashboard/kpi/pending-payments';
-            } else if (widgetId.includes('receipts-today') || widgetId.includes('receiptstoday')) {
-              inferredEndpoint = '/dashboard/kpi/receipts-today';
-            } else if (widgetId.includes('active-users') || widgetId.includes('activeusers')) {
-              inferredEndpoint = '/dashboard/kpi/active-users';
-            } else if (widgetId.includes('errors-today') || widgetId.includes('errorstoday')) {
-              inferredEndpoint = '/dashboard/kpi/errors-today';
-            } else if (widgetId.includes('monthly-revenue') || widgetId.includes('monthlyrevenue') || widgetId.startsWith('chart-monthly-revenue')) {
-              inferredEndpoint = '/dashboard/chart/monthly-revenue';
-            } else if (widgetId.includes('payment-status') || widgetId.includes('paymentstatus')) {
-              inferredEndpoint = '/dashboard/chart/payment-status';
-            } else if (widgetId.includes('invoice-aging') || widgetId.includes('invoiceaging')) {
-              inferredEndpoint = '/dashboard/chart/invoice-aging';
-            } else if (widgetId.includes('recent-invoices') || widgetId.includes('recentinvoices') || widgetId.startsWith('table-recent-invoices')) {
-              inferredEndpoint = '/dashboard/table/recent-invoices';
-            } else if (widgetId.includes('recent-payments') || widgetId.includes('recentpayments')) {
-              inferredEndpoint = '/dashboard/table/recent-payments';
-            } else if (widgetId.includes('pending-receipts') || widgetId.includes('pendingreceipts')) {
-              inferredEndpoint = '/dashboard/table/pending-receipts';
-            } else if (widgetId.includes('pending-approvals') || widgetId.includes('pendingapprovals') || widgetId.includes('approval-queue') || widgetId.startsWith('approval-queue')) {
-              inferredEndpoint = '/dashboard/tasks/pending-approvals';
-            } else if (widgetId.includes('assigned-tasks') || widgetId.includes('assignedtasks')) {
-              inferredEndpoint = '/dashboard/tasks/assigned';
-            } else if (widgetId.includes('payment-overdue') || widgetId.includes('paymentoverdue')) {
-              inferredEndpoint = '/dashboard/alerts/payment-overdue';
-            } else if (widgetId.includes('compliance-expiry') || widgetId.includes('complianceexpiry')) {
-              inferredEndpoint = '/dashboard/alerts/compliance-expiry';
-            }
-            
-            // If not found by ID, check by title (more reliable)
-            if (!inferredEndpoint) {
-              if (searchText.includes('total invoices') || searchText.includes('totalinvoices')) {
-                inferredEndpoint = '/dashboard/kpi/total-invoices';
-              } else if (searchText.includes('pending invoices') || searchText.includes('pendinginvoices')) {
-                inferredEndpoint = '/dashboard/kpi/pending-invoices';
-              } else if (searchText.includes('total revenue') || searchText.includes('totalrevenue')) {
-                inferredEndpoint = '/dashboard/kpi/total-revenue';
-              } else if (searchText.includes('pending payments') || searchText.includes('pendingpayments')) {
-                inferredEndpoint = '/dashboard/kpi/pending-payments';
-              } else if (searchText.includes('receipts today') || searchText.includes('receiptstoday')) {
-                inferredEndpoint = '/dashboard/kpi/receipts-today';
-              } else if (searchText.includes('active users') || searchText.includes('activeusers')) {
-                inferredEndpoint = '/dashboard/kpi/active-users';
-              } else if (searchText.includes('errors today') || searchText.includes('errorstoday')) {
-                inferredEndpoint = '/dashboard/kpi/errors-today';
-              } else if (searchText.includes('monthly revenue') || searchText.includes('monthlyrevenue')) {
-                inferredEndpoint = '/dashboard/chart/monthly-revenue';
-              } else if (searchText.includes('payment status') || searchText.includes('paymentstatus')) {
-                inferredEndpoint = '/dashboard/chart/payment-status';
-              } else if (searchText.includes('invoice aging') || searchText.includes('invoiceaging')) {
-                inferredEndpoint = '/dashboard/chart/invoice-aging';
-              } else if (searchText.includes('recent invoices') || searchText.includes('recentinvoices')) {
-                inferredEndpoint = '/dashboard/table/recent-invoices';
-              } else if (searchText.includes('recent payments') || searchText.includes('recentpayments')) {
-                inferredEndpoint = '/dashboard/table/recent-payments';
-              } else if (searchText.includes('pending receipts') || searchText.includes('pendingreceipts')) {
-                inferredEndpoint = '/dashboard/table/pending-receipts';
-              } else if (searchText.includes('pending approvals') || searchText.includes('pendingapprovals') || searchText.includes('approval queue')) {
-                inferredEndpoint = '/dashboard/tasks/pending-approvals';
-              } else if (searchText.includes('assigned tasks') || searchText.includes('assignedtasks')) {
-                inferredEndpoint = '/dashboard/tasks/assigned';
-              } else if (searchText.includes('payment overdue') || searchText.includes('paymentoverdue')) {
-                inferredEndpoint = '/dashboard/alerts/payment-overdue';
-              } else if (searchText.includes('compliance expiry') || searchText.includes('complianceexpiry')) {
-                inferredEndpoint = '/dashboard/alerts/compliance-expiry';
-              }
-            }
-            
-            // If still no endpoint, use index-based assignment for different endpoints
-            if (!inferredEndpoint) {
-              // Use index to assign different endpoints to prevent all widgets from using the same endpoint
-              const endpointMap = [
-                '/dashboard/kpi/total-invoices',
-                '/dashboard/kpi/pending-invoices',
-                '/dashboard/kpi/total-revenue',
-                '/dashboard/kpi/pending-payments',
-                '/dashboard/kpi/receipts-today',
-                '/dashboard/kpi/active-users',
-                '/dashboard/kpi/errors-today',
-                '/dashboard/chart/monthly-revenue',
-              ];
-              
-              if (widget.type === 'metric' || widget.type === 'kpi') {
-                inferredEndpoint = endpointMap[index % endpointMap.length] || '/dashboard/kpi/total-invoices';
-              } else if (widget.type === 'chart') {
-                inferredEndpoint = '/dashboard/chart/monthly-revenue';
-              } else if (widget.type === 'table') {
-                inferredEndpoint = '/dashboard/table/recent-invoices';
-              } else if (widget.type === 'task-list' || widget.type === 'approval-queue') {
-                inferredEndpoint = '/dashboard/tasks/pending-approvals';
-              } else if (widget.type === 'alert') {
-                inferredEndpoint = '/dashboard/alerts/payment-overdue';
-              } else {
-                inferredEndpoint = endpointMap[index % endpointMap.length] || '/dashboard/kpi/total-invoices';
-              }
-              
-              console.log(`[DashboardPage] Widget ${widget.id} missing endpoint, using index-based assignment:`, {
-                widgetId: widget.id,
-                widgetTitle: widget.title,
-                widgetType: widget.type,
-                widgetIndex: index,
-                assignedEndpoint: inferredEndpoint,
-              });
-            } else {
-              console.log(`[DashboardPage] Widget ${widget.id} endpoint inferred from ID/title:`, {
-                widgetId: widget.id,
-                widgetTitle: widget.title,
-                inferredEndpoint: inferredEndpoint,
-              });
-            }
-            
-            // Always set the endpoint (never leave it undefined)
-            widget.dataSource.endpoint = inferredEndpoint;
-          }
+          // A widget without an explicitly configured endpoint stays unconfigured: no endpoint is guessed from its id, title, type or
+          // position (that made one KPI display another KPI's value). WidgetRenderer shows "not configured" and calls no API for it.
           
           // Ensure title is set (use endpoint-based title if missing)
           if (!widget.title) {
@@ -678,7 +637,7 @@ const DashboardPage: React.FC = () => {
             } else if (endpoint.includes('receipts-today')) {
               widget.title = 'Receipts Today';
             } else if (endpoint.includes('active-users')) {
-              widget.title = 'Active Users';
+              widget.title = 'Active Accounts';
             } else if (endpoint.includes('errors-today')) {
               widget.title = 'Errors Today';
             } else if (endpoint.includes('monthly-revenue')) {
@@ -780,7 +739,7 @@ const DashboardPage: React.FC = () => {
           if (!widget.dataSource?.endpoint) {
             console.error(`[DashboardPage] Widget ${widget.id} still missing endpoint after validation!`, widget);
             widget.dataSource = widget.dataSource || {};
-            widget.dataSource.endpoint = '/dashboard/kpi/total-invoices'; // Emergency fallback
+            // no endpoint is guessed: an unconfigured widget is shown as "not configured"
           }
           
           // Log final widget configuration
@@ -856,8 +815,7 @@ const DashboardPage: React.FC = () => {
               hasDataSource: !!widget.dataSource,
               endpoint: widget.dataSource?.endpoint,
             });
-            // Use emergency fallback
-            widget.dataSource.endpoint = '/dashboard/kpi/total-invoices';
+            // no endpoint is guessed: an unconfigured widget is shown as "not configured"
             console.warn(`[DashboardPage] Using emergency fallback endpoint for widget [${index}]:`, widget.id);
           }
           
@@ -929,7 +887,7 @@ const DashboardPage: React.FC = () => {
                 ...w,
                 id: w.id || `widget-${Date.now()}-${idx}-${Math.random()}`,
                 type: (w.type || 'metric') as WidgetType,
-                dataSource: w.dataSource || { endpoint: '/dashboard/kpi/total-invoices' },
+                dataSource: w.dataSource || {},
                 gridColumn: w.gridColumn || 1,
               }));
               console.log('[DashboardPage] Using default widgets fallback:', {

@@ -10,12 +10,14 @@ import { Outlet } from 'react-router-dom';
 import DashboardShell from '../dashboard/DashboardShell';
 import { useDashboard } from '../../context/DashboardContext';
 
-const DashboardLayout: React.FC = () => {
+// Used as a layout route (no children: the matched child route renders through <Outlet />) and as a wrapper that is given its content
+// directly (HCFDashboardPage). Children used to be ignored, so a page that wrapped its content in this layout never displayed it.
+const DashboardLayout: React.FC<React.PropsWithChildren> = ({ children }) => {
   const { previewMode, exitPreview } = useDashboard();
 
   return (
     <DashboardShell previewMode={previewMode} onExitPreview={exitPreview}>
-      <Outlet />
+      {children ?? <Outlet />}
     </DashboardShell>
   );
 };

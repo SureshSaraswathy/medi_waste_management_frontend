@@ -74,7 +74,8 @@ const apiRequest = async <T>(
       } catch {
         // Use default error message
       }
-      throw new Error(errorMessage);
+      // keep the HTTP status so a caller can tell "not allowed" (403) from a failure that a retry can fix
+      throw Object.assign(new Error(errorMessage), { status: response.status });
     }
 
     if (response.status === 204) {
@@ -93,6 +94,10 @@ const apiRequest = async <T>(
  * Fetch KPI data from backend
  */
 export const fetchKpiData = async (endpoint: string): Promise<{
+  /** true when the response carried no value at all (distinct from a real 0) */
+  noData?: boolean;
+  /** the backend says this KPI has no reliable data source (it is not a measured zero) */
+  unsupported?: boolean;
   value: number | string;
   unit?: string;
   label?: string;
@@ -145,7 +150,10 @@ export const fetchKpiData = async (endpoint: string): Promise<{
       period: 'vs previous period',
     } : undefined;
 
+    const noData = kpiData.value === undefined || kpiData.value === null || kpiData.value === '';
     const result = {
+      ...(noData ? { noData: true } : {}),
+      ...(kpiData.unsupported ? { unsupported: true } : {}),
       value,
       unit: kpiData.unit || (kpiData.format === 'currency' ? 'INR' : ''),
       label: kpiData.label || '',
@@ -161,12 +169,8 @@ export const fetchKpiData = async (endpoint: string): Promise<{
       message: error?.message,
       stack: error?.stack,
     });
-    // Return default values instead of throwing to prevent widget breaking
-    return {
-      value: 0,
-      unit: '',
-      label: '',
-    };
+    // Let the caller (WidgetRenderer) show an error with a Retry. Returning zeros here made a failed request look like a real 0.
+    throw error;
   }
 };
 

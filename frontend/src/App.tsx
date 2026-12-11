@@ -112,6 +112,9 @@ import MobileWasteCollectionsPage from './pages/mobile/MobileWasteCollectionsPag
 import MobileAssignedHcfListPage from './pages/mobile/MobileAssignedHcfListPage';
 import MobileAnalyticsPage from './pages/mobile/MobileAnalyticsPage';
 import RequireAnyPermission from './components/layout/RequireAnyPermission';
+import BulkCollectionPage from './pages/desktop/BulkCollectionPage';
+import BulkCollectionCreatePage from './pages/desktop/BulkCollectionCreatePage';
+import BulkBatchDetailPage from './pages/desktop/BulkBatchDetailPage';
 import HCFForgotPasswordPage from './pages/desktop/HCFForgotPasswordPage';
 import HCFResetPasswordPage from './pages/desktop/HCFResetPasswordPage';
 import HCFChangePasswordPage from './pages/desktop/HCFChangePasswordPage';
@@ -283,14 +286,6 @@ const AppWithDashboard = () => {
         }
       />
       <Route
-        path="/admin/permission-configuration"
-        element={
-          <ProtectedRoute>
-            <PermissionConfigurationPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
         path="/profile"
         element={
           <ProtectedRoute>
@@ -441,6 +436,37 @@ const AppWithDashboard = () => {
           <ProtectedRoute>
             <RequireAnyPermission anyOf={['WASTE_COLLECTION_VIEW', 'WASTE_COLLECTION_CREATE', 'WASTE_COLLECTION_EDIT']}>
               <WasteCollectionPage />
+            </RequireAnyPermission>
+          </ProtectedRoute>
+        }
+      />
+      {/* Bulk Collection: its own pages. They sit under the Waste Collection path, so they are licensed exactly like Waste Collection. */}
+      <Route
+        path="/transaction/waste-collection/bulk"
+        element={
+          <ProtectedRoute>
+            <RequireAnyPermission anyOf={['WASTE_COLLECTION_VIEW', 'WASTE_COLLECTION_CREATE', 'WASTE_COLLECTION_EDIT']}>
+              <BulkCollectionPage />
+            </RequireAnyPermission>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/transaction/waste-collection/bulk/new"
+        element={
+          <ProtectedRoute>
+            <RequireAnyPermission anyOf={['WASTE_COLLECTION_CREATE', 'WASTE_COLLECTION.CREATE']}>
+              <BulkCollectionCreatePage />
+            </RequireAnyPermission>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/transaction/waste-collection/bulk/:batchId"
+        element={
+          <ProtectedRoute>
+            <RequireAnyPermission anyOf={['WASTE_COLLECTION_VIEW', 'WASTE_COLLECTION_CREATE', 'WASTE_COLLECTION_EDIT']}>
+              <BulkBatchDetailPage />
             </RequireAnyPermission>
           </ProtectedRoute>
         }

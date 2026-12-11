@@ -255,4 +255,56 @@ export const barcodeLabelService = {
       method: 'DELETE',
     });
   },
+
+  // ---- Generate Bag (separate endpoints; Generate Labels above is unchanged) ----
+
+  /** Read-only: validates the range and lists every barcode in it that already exists. */
+  checkBagRange: async (data: GenerateBagRequest): Promise<BagCheckResponse> => {
+    const response = await apiRequest<ApiResponse<BagCheckResponse>>('/barcode-bags/check', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+    return response.data;
+  },
+
+  /** Generates the range into barcode_labels. The backend re-validates; a duplicate is refused with 409. */
+  generateBag: async (data: GenerateBagRequest): Promise<BarcodeLabelResponse[]> => {
+    const response = await apiRequest<ApiResponse<BarcodeLabelResponse[]>>('/barcode-bags', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+    return response.data;
+  },
 };
+
+export interface GenerateBagRequest {
+  companyId: string;
+  hcfId: string;
+  startBarcode: string;
+  endBarcode: string;
+  barcodeType: 'Barcode' | 'QR Code';
+  colorBlock: 'Yellow' | 'Red' | 'White' | 'Blue';
+}
+
+export interface BagDuplicate {
+  barcodeValue: string;
+  sequenceNumber: number;
+  /** Where the existing barcode sits in the requested range. */
+  role: 'START' | 'END' | 'INTERMEDIATE';
+  isDeleted: boolean;
+  status: string;
+  companyId: string;
+  hcfCode: string;
+}
+
+export interface BagCheckResponse {
+  available: boolean;
+  startBarcode: string;
+  endBarcode: string;
+  count: number;
+  duplicateCount: number;
+  duplicates: BagDuplicate[];
+  firstConflict: BagDuplicate | null;
+  lastSequence: number;
+  aboveLastSequence: boolean;
+}

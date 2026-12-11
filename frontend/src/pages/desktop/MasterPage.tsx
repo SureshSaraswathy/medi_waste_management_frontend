@@ -311,6 +311,9 @@ const MasterPage = () => {
     'route-hcf-mapping': 'ROUTE_HCF_VIEW',
     equipment: 'EQUIPMENT_VIEW',
     'placeholder-master': 'PLACEHOLDER_MASTER_VIEW',
+    // every card needs an entry: a card without one is hidden from everyone except the wildcard permission
+    district: 'DISTRICT_VIEW',
+    'finance-year': 'FINANCE_YEAR_VIEW',
   };
 
   const canSeeMasterCard = (itemId: string) => {

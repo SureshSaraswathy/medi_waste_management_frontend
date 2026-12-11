@@ -187,7 +187,7 @@ const LoginPage = () => {
         {/* Left Panel - Light Black Background with Infographic Image */}
         <div className="login-left-panel">
           <div className="left-panel-header">
-            <AppLogoImage maxHeight={64} style={{ marginBottom: 16 }} />
+            <AppLogoImage className="login-logo" style={{ marginBottom: 16 }} />
             <h1 className="left-panel-title">Medi Waste Management System</h1>
             <p className="left-panel-subtitle">Streamlined healthcare waste tracking and compliance</p>
           </div>

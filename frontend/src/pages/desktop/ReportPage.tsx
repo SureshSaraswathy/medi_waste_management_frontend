@@ -7,6 +7,8 @@ import './masterPage.css';
 import './reportPage.css';
 import '../../components/reports/reportCard.css';
 import { isRouteEntitled } from '../../utils/entitlements';
+import { canOpenReportPath } from '../../utils/reportPermissions';
+import { useAuth } from '../../hooks/useAuth';
 import { useEntitlements } from '../../context/EntitlementsContext';
 
 interface ReportCategory {
@@ -32,6 +34,7 @@ interface Report {
 
 const ReportPage = () => {
   useEntitlements(); // re-render when the customer's entitlements change
+  const { permissions } = useAuth();
   const location = useLocation();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
@@ -657,6 +660,7 @@ const ReportPage = () => {
   // Filter reports
   const filteredReports = allReports.filter(report => {
     if (!isRouteEntitled(report.path)) return false;
+    if (!canOpenReportPath(permissions, report.path)) return false; // the role cannot use the report's data: do not offer it
     const matchesSearch = 
       report.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
       report.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
